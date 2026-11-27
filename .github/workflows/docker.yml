@@ -1,0 +1,93 @@
+name: Docker Build, Scan & Push
+
+# Runs on Pull Requests (build + scan only), and on main
+# only AFTER the "FastAPI Tests" workflow has passed.
+on:
+  pull_request:
+    branches: [main]
+  workflow_run:
+    workflows: ["FastAPI Tests"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  # 1) Build the image, smoke test it, scan it with Trivy, push to GHCR (main only)
+  build-scan-push:
+    if: github.event_name == 'pull_request' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout the tested commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Set image name and tag (GHCR needs lowercase)
+        run: |
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+          echo "TAG=${{ github.event.workflow_run.head_sha || github.sha }}" >> "$GITHUB_ENV"
+
+      - name: Build image
+        run: docker build -t "$IMAGE:$TAG" .
+
+      - name: Smoke test the container
+        run: |
+          docker run -d --name smoke -p 8000:8000 "$IMAGE:$TAG"
+          for i in $(seq 1 20); do
+            curl -fs http://localhost:8000/health | grep -q '"model_loaded":true' && break
+            sleep 1
+          done
+          curl -fs http://localhost:8000/health
+          docker rm -f smoke
+
+      - name: Trivy security scan (fail on HIGH/CRITICAL)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ env.TAG }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Log in to GHCR
+        if: github.event_name == 'workflow_run'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push image
+        if: github.event_name == 'workflow_run'
+        run: |
+          docker tag "$IMAGE:$TAG" "$IMAGE:latest"
+          docker push "$IMAGE:$TAG"
+          docker push "$IMAGE:latest"
+
+  # 2) GitOps: write the new image tag into the k8s manifest
+  update-manifest:
+    needs: build-scan-push
+    if: github.event_name == 'workflow_run'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Bump image tag in k8s/deployment.yaml
+        run: |
+          if [ ! -f k8s/deployment.yaml ]; then echo "k8s/deployment.yaml not found yet, skipping"; exit 0; fi
+          SHA="${{ github.event.workflow_run.head_sha }}"
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}:${SHA}"
+          sed -i "s|image: ghcr.io/.*|image: ${IMAGE}|" k8s/deployment.yaml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898313+github-actions[bot]@users.noreply.github.com"
+          git commit -am "ci: deploy ${SHA::7} [skip ci]" || { echo "no changes"; exit 0; }
+          git push
