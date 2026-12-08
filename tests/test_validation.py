@@ -1,5 +1,6 @@
 from fastapi.testclient import TestClient
 from src.app.main import app
+import pytest
 
 VALID_PAYLOAD = {
     "age": 55.0,
@@ -37,3 +38,24 @@ def test_reject_out_of_range_age():
     with TestClient(app) as client:
         response = client.post("/predict", json=bad)
         assert response.status_code == 422
+
+@pytest.mark.parametrize(
+    ("feature", "value"),
+    [
+        ("sex", 2),
+        ("cp", 0),
+        ("fbs", 2),
+        ("restecg", 3),
+        ("exang", 2),
+        ("slope", 0),
+        ("ca", 4),
+        ("thal", 2),
+    ],
+)
+def test_reject_invalid_categorical_values(feature, value):
+    bad_payload = {**VALID_PAYLOAD, feature: value}
+
+    with TestClient(app) as client:
+        response = client.post("/predict", json=bad_payload)
+
+    assert response.status_code == 422

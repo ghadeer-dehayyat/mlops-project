@@ -45,3 +45,17 @@ def test_predict_handles_unloaded_model_gracefully():
             assert response.status_code == 503
         finally:
             app.state.model = saved_model
+def test_predict_returns_500_when_prediction_fails(monkeypatch):
+    def mock_prediction(model, payload):
+        raise RuntimeError("Prediction error")
+
+    monkeypatch.setattr(
+        "src.app.main.predict_heart_disease",
+        mock_prediction,
+    )
+
+    with TestClient(app) as client:
+        response = client.post("/predict", json=VALID_PAYLOAD)
+
+        assert response.status_code == 500
+        assert response.json()["detail"] == "Internal server error during prediction"
