@@ -1,4 +1,9 @@
+fastapi
+uvicorn==0.38.0
+pydantic
 pandas
 scikit-learn
-mlflow
 joblib
+mlflow
+pytest
+httpx
