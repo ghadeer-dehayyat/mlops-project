@@ -7,9 +7,8 @@ RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 # Copy requirements first so this layer is cached when only code changes
 COPY requirements.txt .
-# uvicorn is the server that runs FastAPI inside the container
 RUN pip install --no-cache-dir --upgrade pip \
- && pip install --no-cache-dir -r requirements.txt "uvicorn==0.38.0" \
+ && pip install --no-cache-dir -r requirements.txt \
  && pip uninstall -y pip
 
 # ---------- Stage 2: runtime (small final image) ----------
@@ -23,13 +22,15 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 RUN apt-get update \
  && apt-get upgrade -y --no-install-recommends \
  && rm -rf /var/lib/apt/lists/*
-# Run as a non-root user
-RUN groupadd --system app && useradd --system --gid app --no-create-home app
+# Non-root user with a FIXED UID/GID (999) so Kubernetes securityContext can match it
+RUN groupadd --system --gid 999 app \
+ && useradd --system --uid 999 --gid 999 --no-create-home app
 WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv
-COPY --chown=app:app src/ ./src/
-COPY --chown=app:app models/ ./models/
-USER app
+COPY --chown=999:999 src/ ./src/
+COPY --chown=999:999 models/ ./models/
+# Numeric user so Kubernetes "runAsNonRoot: true" can verify it
+USER 999:999
 EXPOSE 8000
 # Healthy only when /health reports the model is loaded
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
