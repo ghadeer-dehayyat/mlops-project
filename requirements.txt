@@ -1,7 +1,9 @@
 fastapi
-joblib
-pandas
+uvicorn==0.38.0
 pydantic
+pandas
+scikit-learn
+joblib
+mlflow
 pytest
 httpx
-scikit-learn

@@ -224,7 +224,7 @@ def main(bootstrap: bool = False) -> int:
     print(f"\nBest candidate: {best['name']} (cv_f1={best['cv_f1']:.3f})")
 
     report = comparison_markdown(results, best, data_hash)
-    REPORT_PATH.parent.mkdir(exist_ok=True)
+    REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
     REPORT_PATH.write_text(report, encoding="utf-8")
     client.log_artifact(best["run_id"], str(REPORT_PATH))
     summary = os.getenv("GITHUB_STEP_SUMMARY")
@@ -233,11 +233,11 @@ def main(bootstrap: bool = False) -> int:
             f.write(report)
 
     # Decision: gate (quality + latency) -> better than champion? -> promote
-    ok, reasons = ok, reasons = gate_checks(
-    best["metrics"],
-    best["p95_ms"],
-    best["size_kb"],
-          )
+    ok, reasons = gate_checks(
+        best["metrics"],
+        best["p95_ms"],
+        best["size_kb"],
+    )
     champion_f1, source = get_champion_baseline(client)
     better = is_better(best["metrics"]["f1"], champion_f1)
     registry_empty = source != "mlflow registry"
