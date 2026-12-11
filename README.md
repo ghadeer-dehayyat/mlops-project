@@ -682,7 +682,7 @@ All team members contribute to integration, testing, and project review.
 - Rolling updates preserved available replicas during observed tests, but continuous request testing was not performed to establish zero downtime.
 - Resource measurements reflect light or idle workloads.
 - Automated model retraining is not currently integrated into the delivery workflows.
-- The recorded dataset hashes in the comparison report and serving metadata require reconciliation.
+- The current dataset SHA-256 matches the serving metadata, but the original MLflow run has not been independently revalidated.
 - Automatic resource pruning is disabled.
 
 ## Disclaimer

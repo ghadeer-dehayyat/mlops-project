@@ -931,7 +931,7 @@ Preserve relevant logs and event timestamps before they expire or are overwritte
 - Automated model retraining is not integrated into the delivery workflows.
 - The GitOps rollback procedure requires coordination with automatic image-tag updates.
 - The application does not currently provide a complete production monitoring and alerting stack.
-- Dataset hash inconsistencies between recorded artifacts require investigation.
+- The current dataset hash matches the serving metadata. Future discrepancies must be investigated before modifying recorded identifiers.
 
 ## 23. Related Documentation
 

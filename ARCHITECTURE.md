@@ -371,7 +371,7 @@ The image tag in Git exactly matched the image tag in the running Deployment.
 - Model retraining and promotion are not currently triggered automatically by the delivery workflows.
 - The same health endpoint is used for startup, readiness, and liveness probes.
 - The dataset is small and the model is not clinically validated.
-- The recorded dataset hashes in the model comparison report and serving metadata differ and require reconciliation.
+- The current dataset SHA-256 matches the serving metadata. The original MLflow run has not been independently revalidated.
 - Automatic pruning is disabled, so resource deletion requires deliberate management.
 
 ## 12. Related Documentation
