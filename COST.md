@@ -493,3 +493,47 @@ The current architecture prioritizes educational reproducibility, deployment rel
 - [ARCHITECTURE.md](ARCHITECTURE.md)
 - [RUNBOOK.md](RUNBOOK.md)
 - [MODEL_SELECTION.md](MODEL_SELECTION.md)
+
+## 18. Final Resource Audit
+
+### Reported Capacity vs. Enforced Limits
+
+The final audit identified a difference between Kubernetes
+reported node capacity and Docker container configuration.
+
+| Resource | Observed value |
+|---|---:|
+| Kubernetes reported CPU capacity | 32 cores |
+| Kubernetes reported memory capacity | Approximately 7.62 GiB |
+| Docker memory limit | 3 GiB |
+| Docker NanoCPUs | 0 |
+| Docker CPUQuota | 0 |
+| Docker CPUPeriod | 0 |
+
+Although Minikube was initially started with a two-CPU
+configuration, the inspected Docker quota fields do not
+confirm an enforced two-core CPU limit.
+
+CPU affinity and other cgroup restrictions were not
+independently verified.
+
+Capacity planning must account for actual container limits,
+rather than relying exclusively on Kubernetes reported capacity.
+
+### Final Observed Resource Usage
+
+| Component | CPU | Memory |
+|---|---:|---:|
+| Heart API replica 1 | 3m | 132 MiB |
+| Heart API replica 2 | 3m | 131 MiB |
+| Total Heart API | 6m | 263 MiB |
+| Argo CD (seven components) | 13m | 251 MiB |
+
+The Argo CD measurements were collected after restoring
+the missing ApplicationSet CRD.
+
+These measurements represent point-in-time observations,
+not sustained load testing or peak resource consumption.
+
+No resource configuration changes were made during this audit.
+
