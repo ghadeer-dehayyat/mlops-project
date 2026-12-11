@@ -52,7 +52,7 @@ jobs:
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
       - name: Build image
-        run: docker build -t "$IMAGE:$TAG" .
+        run: docker build --pull -t "$IMAGE:$TAG" .
 
       - name: Smoke test (model loaded + /predict works)
         run: bash scripts/smoke_test.sh "$IMAGE:$TAG"
@@ -71,6 +71,7 @@ jobs:
         id: latest
         if: github.event_name == 'workflow_run'
         run: |
+          git fetch origin main
           NEWER=$(git log --format='%an' "$TAG"..origin/main | grep -vcF 'github-actions[bot]' || true)
           if [ "$NEWER" -eq 0 ]; then
             echo "is_latest=true" >> "$GITHUB_OUTPUT"
