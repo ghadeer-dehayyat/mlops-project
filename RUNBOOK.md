@@ -943,3 +943,49 @@ Preserve relevant logs and event timestamps before they expire or are overwritte
 ## Disclaimer
 
 This runbook supports an educational MLOps environment. The application is not a clinically validated diagnostic system.
+
+## 24. Observed Incident: ApplicationSet Controller Failure
+
+**Date:** December 11, 2026
+
+### Symptoms
+
+- ApplicationSet Controller experienced 27 container restarts.
+- The container entered CrashLoopBackOff with exit code 1.
+- Controller startup failed after a 120-second cache synchronization timeout.
+
+### Root Cause
+
+The ApplicationSet Custom Resource Definition
+(applicationsets.argoproj.io) was missing from the cluster.
+
+The controller could not discover the ApplicationSet resource
+in the argoproj.io/v1alpha1 API group.
+
+### Resolution
+
+1. Inspected container termination status and previous logs.
+2. Confirmed that the ApplicationSet CRD was missing.
+3. Installed the missing CRD using the matching Argo CD version.
+4. Restarted only the affected ApplicationSet Controller.
+5. Verified CRD registration and successful controller startup.
+
+### Recovery Evidence
+
+- All seven Argo CD components were Running and Ready.
+- The replacement controller started ten workers successfully.
+- No restarts were observed during the initial 159-second
+  post-recovery observation.
+- Heart API remained Synced and Healthy.
+- Both application replicas remained Ready.
+- Both replicas passed subsequent health and prediction tests.
+
+### Lessons Learned
+
+- A Running container does not necessarily indicate sustained stability.
+- Inspect previous container logs when investigating repeated restarts.
+- Verify required CRDs when troubleshooting Kubernetes controllers.
+- Prefer targeted recovery over restarting the entire platform.
+- The original reason for the missing CRD was not established.
+- Longer-term controller stability requires continued observation.
+
