@@ -1,0 +1,153 @@
+name: Docker Build, Scan & Push
+
+# Pull Request -> build + smoke test + Trivy scan ONLY (no push, no repo changes)
+# main         -> runs only AFTER "FastAPI Tests" passed on a push to main,
+#                 then also pushes to GHCR and updates the k8s manifest (GitOps)
+on:
+  pull_request:
+    branches: [main]
+  workflow_run:
+    workflows: ["FastAPI Tests"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+# One run at a time: PR runs cancel older runs of the same PR,
+# deploy runs on main wait in a queue (never two deploys at once)
+concurrency:
+  group: docker-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'deploy-main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # 1) Build, smoke test, scan; push to GHCR only for approved main code
+  build-scan-push:
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      is_latest: ${{ steps.latest.outputs.is_latest }}
+    steps:
+      - name: Checkout the tested commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Set image name and tag (GHCR needs lowercase)
+        id: meta
+        run: |
+          TAG="${{ github.event.workflow_run.head_sha || github.sha }}"
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+          echo "TAG=${TAG}" >> "$GITHUB_ENV"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Build image
+        run: docker build -t "$IMAGE:$TAG" .
+
+      - name: Smoke test (model loaded + /predict works)
+        run: bash scripts/smoke_test.sh "$IMAGE:$TAG"
+
+      - name: Trivy security scan (fail on HIGH/CRITICAL)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ env.TAG }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
+      # Stop an old run from overwriting "latest" or the manifest
+      # if newer code was already pushed to main
+      - name: Is this still the newest commit on main?
+        id: latest
+        if: github.event_name == 'workflow_run'
+        run: |
+          NEWER=$(git log --format='%an' "$TAG"..origin/main | grep -vcF 'github-actions[bot]' || true)
+          if [ "$NEWER" -eq 0 ]; then
+            echo "is_latest=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_latest=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::main has ${NEWER} newer commit(s); skipping 'latest' tag and manifest update"
+          fi
+
+      - name: Log in to GHCR
+        if: github.event_name == 'workflow_run'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push image (commit tag)
+        if: github.event_name == 'workflow_run'
+        run: docker push "$IMAGE:$TAG"
+
+      - name: Push image (latest tag)
+        if: github.event_name == 'workflow_run' && steps.latest.outputs.is_latest == 'true'
+        run: |
+          docker tag "$IMAGE:$TAG" "$IMAGE:latest"
+          docker push "$IMAGE:latest"
+
+  # 2) GitOps: write the new image tag into k8s/deployment.yaml on main
+  update-manifest:
+    needs: build-scan-push
+    if: github.event_name == 'workflow_run' && needs.build-scan-push.outputs.is_latest == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      TAG: ${{ needs.build-scan-push.outputs.tag }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Update image tag in k8s/deployment.yaml
+        id: bump
+        run: |
+          FILE=k8s/deployment.yaml
+          if [ ! -f "$FILE" ]; then
+            echo "::notice::$FILE not found yet, skipping"
+            exit 0
+          fi
+          REPO="${GITHUB_REPOSITORY,,}"
+          IMAGE="ghcr.io/${REPO}:${TAG}"
+          # Only touch OUR image line, whatever tag it had before
+          sed -i -E "s#(image:[[:space:]]*)ghcr\.io/${REPO}(:[^[:space:]\"']*)?#\1${IMAGE}#" "$FILE"
+          if git diff --quiet -- "$FILE"; then
+            echo "::notice::manifest already points to ${IMAGE}"
+            exit 0
+          fi
+          git diff -- "$FILE"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Commit and push (open a PR if main is protected)
+        if: steps.bump.outputs.changed == 'true'
+        run: |
+          SHORT="${TAG::7}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898313+github-actions[bot]@users.noreply.github.com"
+          git commit -am "ci: deploy image ${SHORT} [skip ci]"
+          git pull --rebase origin main
+          if git push origin HEAD:main; then
+            echo "Pushed manifest update directly to main"
+          else
+            echo "::warning::Direct push to main was rejected (branch protection); opening a Pull Request"
+            BRANCH="deploy/${SHORT}"
+            git push --force origin "HEAD:refs/heads/${BRANCH}"
+            gh pr create --base main --head "$BRANCH" \
+              --title "Deploy image ${SHORT}" \
+              --body "Automated GitOps update: \`k8s/deployment.yaml\` now uses \`ghcr.io/${GITHUB_REPOSITORY,,}:${TAG}\`."
+          fi
