@@ -1,0 +1,30 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ollama-pull-model
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 4
+  template:
+    metadata:
+      labels:
+        app: ollama-pull-model
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: pull-model
+          image: ollama/ollama:0.40.21
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: OLLAMA_HOST
+              value: http://ollama:11434
+          command: ["sh", "-c"]
+          args:
+            - |
+              set -e
+              until ollama list >/dev/null 2>&1; do echo waiting; sleep 5; done
+              ollama pull qwen2.5:3b
+              printf 'FROM qwen2.5:3b\nPARAMETER num_thread 4\n' > /tmp/Modelfile
+              ollama create heart-llm -f /tmp/Modelfile
