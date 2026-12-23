@@ -575,16 +575,19 @@ Resource measurements were collected using Kubernetes Metrics Server:
 kubectl top pods -n default
 ```
 
-The following measurements were observed:
+An earlier point-in-time test recorded 2250Mi loaded and 195Mi unloaded.
+A newer validation test was performed on December 23, 2026:
 
 | Model State | CPU | Memory |
 |---|---:|---:|
-| Model loaded before optimization | 1m | 2250Mi |
-| Model unloaded after optimization | 1m | 195Mi |
+| Model loaded | 430m | 2899Mi |
+| Model unloaded after 5 minutes idle | 3m | 753Mi |
 
-The observed memory reduction was approximately 91.3%, equivalent to 2055Mi.
+The newer test showed a memory reduction of 2146Mi (approximately 74.0%)
+and a CPU reduction of 427m.
 
-These measurements represent point-in-time observations, not long-term averages.
+The earlier measurements are retained as historical observations. All
+measurements are point-in-time snapshots, not long-term averages.
 
 ### 19.4 Model Keep-Alive Optimization
 
@@ -624,7 +627,10 @@ The optimization was validated through the following tests:
 | Application health | Healthy |
 | Applied Keep-Alive value | 5m |
 | Model status after idle period | No model loaded |
-| Memory after model unload | 195Mi |
+| Latest memory after model unload | 753Mi |
+| Latest memory while model loaded | 2899Mi |
+| Latest CPU while model loaded | 430m |
+| Latest CPU after model unload | 3m |
 | New inference request | Successful |
 | Model status after inference | heart-llm loaded |
 | Loaded model size | 2.2 GB |
@@ -654,18 +660,22 @@ The optimization improves resource utilization but does not establish direct mon
 
 The Ollama deployment runs locally on Minikube using existing development hardware.
 
-| Cost Category | Current Situation |
+| Cost Category | Unit Cost / Current Situation |
 |---|---|
-| Rented cloud compute | Not used |
-| Managed Kubernetes | Not used |
-| Local electricity | Consumed, not measured |
+| Cloud compute | USD 0 billed per hour; no rented VM is used |
+| Managed Kubernetes | USD 0 billed per hour; no managed cluster is used |
+| Ollama software license | USD 0; open-source software |
+| Local model storage | 5Gi persistent volume; monetary cost not separately measured |
+| Local electricity | Cost per kWh not measured |
 | Hardware depreciation | Not measured |
-| Model storage | Local persistent volume |
-| Software licensing | Open-source Ollama |
 
-No direct cloud compute cost is incurred by the local Ollama deployment.
+The verified local deployment incurs no direct rented cloud compute
+or managed Kubernetes charges. This does not mean the total economic
+cost is zero: electricity, hardware depreciation, and developer time
+are not included because they were not measured.
 
-A cloud cost estimate would require selecting a provider and measuring the required compute, memory, storage, and operating hours.
+The illustrative cloud estimate in Section 11 is a separate future
+deployment scenario and is not the actual cost of this local deployment.
 
 ### 19.8 Limitations
 
