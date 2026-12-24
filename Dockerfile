@@ -8,8 +8,9 @@ ENV PATH="/opt/venv/bin:$PATH"
 # Copy requirements first so this layer is cached when only code changes
 COPY requirements.txt .
 RUN pip install --no-cache-dir --upgrade pip \
- && pip install --no-cache-dir -r requirements.txt \
- && pip uninstall -y pip
+ && pip install --no-cache-dir --no-compile -r requirements.txt \
+ && pip uninstall -y pip \
+ && find /opt/venv -type d -name __pycache__ -prune -exec rm -rf {} +
 
 # ---------- Stage 2: runtime (small final image) ----------
 FROM python:3.12-slim AS runtime
