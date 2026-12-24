@@ -6,6 +6,10 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
+
+from src.app.agent import run_agent
+from src.app.guardrails import GuardrailViolation
+from pydantic import BaseModel, Field
 from src.app.model import (
     load_heart_model,
     predict_heart_disease,
@@ -51,6 +55,8 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+class AgentRequest(BaseModel):
+    message: str = Field(..., min_length=1, max_length=2000)
 
 @app.get("/health")
 def health_check():
@@ -72,6 +78,29 @@ def health_check():
         "model_info": getattr(app.state, "model_metadata", None),
     }
 
+
+@app.post("/agent")
+async def agent_endpoint(payload: AgentRequest):
+    try:
+        answer = await run_agent(payload.message)
+
+        return {
+            "answer": answer
+        }
+
+    except GuardrailViolation as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=str(exc),
+        )
+
+    except Exception:
+        logger.exception("Agent request failed")
+
+        raise HTTPException(
+            status_code=502,
+            detail="Agent service is temporarily unavailable.",
+        )
 
 @app.post("/predict", response_model=PredictionResponse)
 def predict(payload: HeartDiseaseInput):

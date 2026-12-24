@@ -537,3 +537,150 @@ not sustained load testing or peak resource consumption.
 
 No resource configuration changes were made during this audit.
 
+## 19. Ollama LLM Serving and Cost Optimization
+
+### 19.1 Deployment Configuration
+
+The LLM serving component is deployed inside the local Minikube Kubernetes cluster using Ollama.
+
+| Configuration | Value |
+|---|---|
+| Serving framework | Ollama |
+| Container image | ollama/ollama:0.40.21 |
+| Model | heart-llm |
+| Base model | qwen2.5:3b |
+| Deployment replicas | 1 |
+| Service port | 11434 |
+| Model context | 4096 tokens |
+| Model storage | Persistent Volume Claim |
+| Deployment management | Argo CD |
+| Git branch | lujain-part2-serving |
+
+### 19.2 Kubernetes Resource Allocation
+
+The Ollama Deployment defines the following resource requests and limits:
+
+| Resource | Request | Limit |
+|---|---:|---:|
+| CPU | 500m | 4 CPUs |
+| Memory | 3Gi | 4Gi |
+
+These resource settings reserve capacity for model serving and define maximum container resource consumption.
+
+### 19.3 Measured Resource Consumption
+
+Resource measurements were collected using Kubernetes Metrics Server:
+
+```bash
+kubectl top pods -n default
+```
+
+An earlier point-in-time test recorded 2250Mi loaded and 195Mi unloaded.
+A newer validation test was performed on December 23, 2026:
+
+| Model State | CPU | Memory |
+|---|---:|---:|
+| Model loaded | 430m | 2899Mi |
+| Model unloaded after 5 minutes idle | 3m | 753Mi |
+
+The newer test showed a memory reduction of 2146Mi (approximately 74.0%)
+and a CPU reduction of 427m.
+
+The earlier measurements are retained as historical observations. All
+measurements are point-in-time snapshots, not long-term averages.
+
+### 19.4 Model Keep-Alive Optimization
+
+Initially, the Ollama Deployment used:
+
+```yaml
+- name: OLLAMA_KEEP_ALIVE
+  value: 24h
+```
+
+The configuration was changed to:
+
+```yaml
+- name: OLLAMA_KEEP_ALIVE
+  value: 5m
+```
+
+This setting allows Ollama to unload an inactive model after approximately five minutes.
+
+The change was committed and pushed to the Git branch:
+
+`lujain-part2-serving`
+
+Commit:
+
+`446ce60 - optimize Ollama model keep alive`
+
+Argo CD successfully synchronized the new revision, and Kubernetes confirmed that the applied value was `5m`.
+
+### 19.5 Optimization Validation
+
+The optimization was validated through the following tests:
+
+| Test | Observed Result |
+|---|---|
+| Argo CD synchronization | Synced |
+| Application health | Healthy |
+| Applied Keep-Alive value | 5m |
+| Model status after idle period | No model loaded |
+| Latest memory after model unload | 753Mi |
+| Latest memory while model loaded | 2899Mi |
+| Latest CPU while model loaded | 430m |
+| Latest CPU after model unload | 3m |
+| New inference request | Successful |
+| Model status after inference | heart-llm loaded |
+| Loaded model size | 2.2 GB |
+
+The model successfully generated a response after being unloaded, confirming that it could be loaded again when a new inference request arrived.
+
+### 19.6 Cost and Resource Trade-offs
+
+The Keep-Alive optimization reduces idle memory consumption by unloading the model when it is no longer needed.
+
+Benefits include:
+
+- Lower idle memory consumption.
+- Better resource availability for other workloads.
+- More efficient use of local hardware.
+
+Trade-offs include:
+
+- The model must be loaded again when a new request arrives after unloading.
+- The first request after an idle period may experience additional loading latency.
+- CPU and memory are still required during inference.
+- Lower idle memory usage does not automatically reduce cloud billing if the underlying virtual machine remains running.
+
+The optimization improves resource utilization but does not establish direct monetary savings.
+
+### 19.7 Cost Assessment
+
+The Ollama deployment runs locally on Minikube using existing development hardware.
+
+| Cost Category | Unit Cost / Current Situation |
+|---|---|
+| Cloud compute | USD 0 billed per hour; no rented VM is used |
+| Managed Kubernetes | USD 0 billed per hour; no managed cluster is used |
+| Ollama software license | USD 0; open-source software |
+| Local model storage | 5Gi persistent volume; monetary cost not separately measured |
+| Local electricity | Cost per kWh not measured |
+| Hardware depreciation | Not measured |
+
+The verified local deployment incurs no direct rented cloud compute
+or managed Kubernetes charges. This does not mean the total economic
+cost is zero: electricity, hardware depreciation, and developer time
+are not included because they were not measured.
+
+The illustrative cloud estimate in Section 11 is a separate future
+deployment scenario and is not the actual cost of this local deployment.
+
+### 19.8 Limitations
+
+- Resource measurements are point-in-time observations.
+- The memory comparison represents loaded versus unloaded model states.
+- Sustained inference load testing has not been performed.
+- Cold-start and warm-inference latency have not yet been benchmarked.
+- Local memory savings do not directly establish monetary savings.
