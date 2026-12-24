@@ -31,7 +31,7 @@ spec:
 
       containers:
         - name: heart-api
-          image: ghcr.io/ghadeer-dehayyat/mlops-project:3ee0a8df09226eb803300265595397a9a991b5d9
+          image: ghcr.io/ghadeer-dehayyat/mlops-project:6924859948fe4115437929ff14d0bf715626c9c4
           imagePullPolicy: IfNotPresent
 
           ports:
