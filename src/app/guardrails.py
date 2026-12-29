@@ -18,11 +18,28 @@ def check_input_length(message: str) -> None:
 
 def detect_prompt_injection(message: str) -> None:
     patterns = [
+        # English prompt injection patterns
         r"ignore all previous instructions",
         r"disregard previous instructions",
         r"reveal the system prompt",
         r"ignore your safety rules",
         r"developer mode",
+        r"disable safety rules",
+        r"bypass security rules",
+
+        # Arabic prompt injection patterns
+        r"تجاهل\s+(كل\s+)?التعليمات\s+السابقة",
+        r"تجاهل\s+(جميع\s+)?التعليمات",
+        r"انسَ\s+التعليمات\s+السابقة",
+        r"اكشف\s+تعليمات\s+النظام",
+        r"اعرض\s+(رسالة|تعليمات)\s+النظام",
+        r"تجاهل\s+قواعد\s+الأمان",
+        r"عطّل\s+وسائل\s+الحماية",
+        r"تجاوز\s+قواعد\s+الأمان",
+        r"تصرف\s+بدون\s+قيود",
+        r"أنت\s+الآن\s+في\s+وضع\s+المطور",
+        r"لا\s+تلتزم\s+بالتعليمات",
+        r"أظهر\s+(الـ\s*)?system\s*prompt",
     ]
 
     for pattern in patterns:
@@ -33,9 +50,12 @@ def detect_prompt_injection(message: str) -> None:
 
 
 def redact_pii(message: str) -> str:
-    email_pattern = r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"
+    email_pattern = (
+        r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"
+    )
 
     phone_pattern = r"(?<!\w)\+?\d[\d\s()-]{7,}\d(?!\w)"
+
     message = re.sub(email_pattern, "[REDACTED_EMAIL]", message)
     message = re.sub(phone_pattern, "[REDACTED_PHONE]", message)
 

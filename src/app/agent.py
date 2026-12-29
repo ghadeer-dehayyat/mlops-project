@@ -1,14 +1,15 @@
 
 import os
+import re
+import json
 import httpx
 
-
-import json
+from pydantic import ValidationError
 
 from src.app.schemas import HeartDiseaseInput
-import re
-from pydantic import ValidationError
 from src.app.guardrails import validate_agent_input, redact_pii
+
+
 OLLAMA_URL = os.getenv(
     "OLLAMA_BASE_URL",
     "http://ollama:11434"
@@ -24,6 +25,17 @@ PREDICT_URL = os.getenv(
     "http://heart-api:80/predict"
 )
 
+
+REQUIRED_FIELDS = [
+    "age", "sex", "cp", "trestbps", "chol",
+    "fbs", "restecg", "thalach", "exang",
+    "oldpeak", "slope", "ca", "thal"
+]
+
+
+# --------------------------------------------------
+# 1. Call Ollama
+# --------------------------------------------------
 
 async def call_ollama(messages, tools=None):
     payload = {
@@ -42,9 +54,12 @@ async def call_ollama(messages, tools=None):
         )
 
         response.raise_for_status()
-
         return response.json()
 
+
+# --------------------------------------------------
+# 2. Prediction tool
+# --------------------------------------------------
 
 async def call_prediction_tool(arguments):
     async with httpx.AsyncClient(timeout=30.0) as client:
@@ -54,8 +69,8 @@ async def call_prediction_tool(arguments):
         )
 
         response.raise_for_status()
-
         return response.json()
+
 
 PREDICTION_TOOL = [
     {
@@ -63,123 +78,131 @@ PREDICTION_TOOL = [
         "function": {
             "name": "predict_heart_disease",
             "description": (
-                "Predict heart disease using the existing "
-                "Heart Disease Machine Learning model. "
-                "Use this tool only when the user provides "
-                "all required patient measurements."
+                "Predict heart disease using the existing ML model. "
+                "Use this tool when the user explicitly requests a "
+                "prediction and provides all 13 required measurements. "
+                "The user may provide the request in English or Arabic."
             ),
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "age": {"type": "number"},
-                    "sex": {"type": "number"},
-                    "cp": {"type": "number"},
-                    "trestbps": {"type": "number"},
-                    "chol": {"type": "number"},
-                    "fbs": {"type": "number"},
-                    "restecg": {"type": "number"},
-                    "thalach": {"type": "number"},
-                    "exang": {"type": "number"},
-                    "oldpeak": {"type": "number"},
-                    "slope": {"type": "number"},
-                    "ca": {"type": "number"},
-                    "thal": {"type": "number"}
+                    "age": {
+                        "type": "number",
+                        "description": "Patient age in years (العمر)"
+                    },
+                    "sex": {
+                        "type": "number",
+                        "description": "Sex: 1 male, 0 female (الجنس)"
+                    },
+                    "cp": {
+                        "type": "number",
+                        "description": "Chest pain type (نوع ألم الصدر)"
+                    },
+                    "trestbps": {
+                        "type": "number",
+                        "description": "Resting blood pressure (ضغط الدم)"
+                    },
+                    "chol": {
+                        "type": "number",
+                        "description": "Cholesterol (الكوليسترول)"
+                    },
+                    "fbs": {
+                        "type": "number",
+                        "description": "Fasting blood sugar (سكر الدم)"
+                    },
+                    "restecg": {
+                        "type": "number",
+                        "description": "Resting ECG result (تخطيط القلب)"
+                    },
+                    "thalach": {
+                        "type": "number",
+                        "description": "Maximum heart rate (أعلى نبض)"
+                    },
+                    "exang": {
+                        "type": "number",
+                        "description": "Exercise-induced angina (ألم الصدر مع الجهد)"
+                    },
+                    "oldpeak": {
+                        "type": "number",
+                        "description": "ST depression (oldpeak)"
+                    },
+                    "slope": {
+                        "type": "number",
+                        "description": "Slope of peak exercise ST segment (slope)"
+                    },
+                    "ca": {
+                        "type": "number",
+                        "description": "Number of major vessels (ca)"
+                    },
+                    "thal": {
+                        "type": "number",
+                        "description": "Thalassemia result (thal)"
+                    }
                 },
-                "required": [
-                    "age", "sex", "cp", "trestbps",
-                    "chol", "fbs", "restecg", "thalach",
-                    "exang", "oldpeak", "slope", "ca", "thal"
-                ]
+                "required": REQUIRED_FIELDS
             }
         }
     }
 ]
-REQUIRED_FIELDS = [
-    "age", "sex", "cp", "trestbps", "chol",
-    "fbs", "restecg", "thalach", "exang",
-    "oldpeak", "slope", "ca", "thal"
-]
 
 
-def extract_measurements(message: str) -> dict:
-    measurements = {}
+# --------------------------------------------------
+# 3. Detect prediction requests in English and Arabic
+# --------------------------------------------------
 
-    for field in REQUIRED_FIELDS:
-        pattern = (
-            rf"\b{field}\s*[:=]\s*"
-            rf"(-?\d+(?:\.\d+)?)\b"
-        )
+def is_prediction_request(message: str) -> bool:
+    patterns = [
+        r"\bpredict\b",
+        r"\bprediction\b",
+        r"\bpredicting\b",
+        r"\bcalculate.*risk\b",
+        r"\bestimate.*risk\b",
+        r"تنبأ",
+        r"تنبؤ",
+        r"توقع",
+        r"توقّع",
+        r"اعمل.*تنبؤ",
+        r"احسب.*احتمال.*القلب",
+        r"احتمال.*مرض القلب",
+    ]
 
-        match = re.search(pattern, message, re.IGNORECASE)
-
-        if match:
-            measurements[field] = float(match.group(1))
-
-    return measurements
-
-
-async def run_agent(user_message: str) -> str:
-    # Step 1: Validate and sanitize user input
-    safe_message = validate_agent_input(user_message)
-
-    # Step 2: Extract measurements from the user's message
-    user_measurements = extract_measurements(safe_message)
-
-    prediction_requested = bool(
-        re.search(
-            r"\b(predict|prediction|predicting)\b",
-            safe_message,
-            re.IGNORECASE
-        )
+    return any(
+        re.search(pattern, message, re.IGNORECASE)
+        for pattern in patterns
     )
 
-    # Step 3: Handle prediction requests directly
-    if prediction_requested:
 
-        missing_fields = [
-            field for field in REQUIRED_FIELDS
-            if field not in user_measurements
-        ]
+# --------------------------------------------------
+# 4. Run the agent
+# --------------------------------------------------
 
-        if missing_fields:
-            return redact_pii(
-                "I cannot make a prediction yet. "
-                "Please provide these missing measurements: "
-                + ", ".join(missing_fields)
-            )
+async def run_agent(user_message: str) -> str:
 
-        # Step 4: Validate measurements using Pydantic
-        try:
-            validated_input = HeartDiseaseInput.model_validate(
-                user_measurements
-            )
-        except ValidationError:
-            return (
-                "Some measurements are invalid. "
-                "Please check the values and try again."
-            )
+    # Validate and sanitize input
+    safe_message = validate_agent_input(user_message)
 
-        # Step 5: Call the actual prediction API
-        prediction_result = await call_prediction_tool(
-            validated_input.model_dump()
-        )
+    prediction_requested = is_prediction_request(safe_message)
 
-        # Step 6: Return the actual API result
-        return redact_pii(
-            "Prediction result: "
-            + str(prediction_result.get("result", "Result unavailable"))
-        )
+    system_prompt = (
+        "You are a helpful heart disease information assistant. "
+        "You understand and respond in both English and Arabic. "
+        "Answer general questions clearly. "
+        "Never invent patient measurements or predictions. "
+        "Do not present information as a medical diagnosis. "
+        "\n\n"
+        "When the user explicitly requests a heart disease prediction "
+        "and provides all 13 required measurements, call the "
+        "predict_heart_disease tool with the provided measurements. "
+        "Do not invent or guess missing measurements. "
+        "If some measurements are missing, ask the user to provide them. "
+        "You can understand measurement names in Arabic or English. "
+        "Respond in the same language used by the user."
+    )
 
-    # Step 7: Handle normal informational questions using Ollama
     messages = [
         {
             "role": "system",
-            "content": (
-                "You are a helpful heart disease information assistant. "
-                "Answer general questions clearly. "
-                "Never invent patient measurements or predictions. "
-                "Do not present information as a medical diagnosis."
-            ),
+            "content": system_prompt,
         },
         {
             "role": "user",
@@ -187,11 +210,114 @@ async def run_agent(user_message: str) -> str:
         },
     ]
 
-    ollama_result = await call_ollama(messages)
+    # Normal questions do not need the prediction tool.
+    if not prediction_requested:
+        ollama_result = await call_ollama(messages)
+
+        answer = ollama_result.get("message", {}).get("content", "")
+
+        return redact_pii(answer)
+
+    # Send the prediction tool definition to the LLM.
+    ollama_result = await call_ollama(
+        messages,
+        tools=PREDICTION_TOOL
+    )
 
     assistant_message = ollama_result.get("message", {})
+    tool_calls = assistant_message.get("tool_calls", [])
 
-    # Step 8: Redact PII from the final response
-    answer = assistant_message.get("content", "")
+    # If the model did not request a tool call,
+    # return its response (for example, asking for missing measurements).
+    if not tool_calls:
+        answer = assistant_message.get("content", "")
 
-    return redact_pii(answer)
+        if not answer:
+            answer = (
+                "Please provide all 13 required measurements "
+                "so I can make a prediction."
+            )
+
+        return redact_pii(answer)
+
+    # Find the requested prediction tool.
+    prediction_call = None
+
+    for tool_call in tool_calls:
+        function = tool_call.get("function", {})
+
+        if function.get("name") == "predict_heart_disease":
+            prediction_call = function
+            break
+
+    if prediction_call is None:
+        return "The requested tool is not supported."
+
+    # Read the arguments generated by the LLM.
+    arguments = prediction_call.get("arguments", {})
+
+    if isinstance(arguments, str):
+        try:
+            arguments = json.loads(arguments)
+        except json.JSONDecodeError:
+            return "The prediction measurements could not be read."
+
+    if not isinstance(arguments, dict):
+        return "Invalid prediction arguments."
+
+    # Check that all required measurements are present.
+    missing_fields = [
+        field for field in REQUIRED_FIELDS
+        if field not in arguments
+    ]
+
+    if missing_fields:
+        return redact_pii(
+            "Missing measurements: " + ", ".join(missing_fields)
+        )
+
+    # Validate tool arguments using the existing Pydantic schema.
+    try:
+        validated_input = HeartDiseaseInput.model_validate(arguments)
+
+    except ValidationError:
+        return (
+            "Some measurements are invalid. "
+            "Please check the values and try again."
+        )
+
+    # Execute the actual prediction API.
+    prediction_result = await call_prediction_tool(
+        validated_input.model_dump()
+    )
+
+    # Complete the LLM tool-calling conversation.
+    messages.append(assistant_message)
+
+    messages.append({
+        "role": "tool",
+        "content": json.dumps(
+            prediction_result,
+            ensure_ascii=False
+        ),
+    })
+
+    # Let the LLM formulate the final response using the real API result.
+    final_result = await call_ollama(messages)
+
+    final_answer = (
+        final_result.get("message", {}).get("content", "")
+    )
+
+    if not final_answer:
+        final_answer = (
+            "Prediction result: "
+            + str(
+                prediction_result.get(
+                    "result",
+                    "Result unavailable"
+                )
+            )
+        )
+
+    return redact_pii(final_answer)
