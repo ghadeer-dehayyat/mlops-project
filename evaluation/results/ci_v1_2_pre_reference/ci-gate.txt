@@ -1,0 +1,8 @@
+{
+  "passed": 32,
+  "total": 32,
+  "critical_failed": 0,
+  "comparison": "bootstrap floors"
+}
+Bootstrap only: no approved baseline yet; release floors still enforced.
+GATE PASSED

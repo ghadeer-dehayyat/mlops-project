@@ -684,3 +684,20 @@ deployment scenario and is not the actual cost of this local deployment.
 - Sustained inference load testing has not been performed.
 - Cold-start and warm-inference latency have not yet been benchmarked.
 - Local memory savings do not directly establish monetary savings.
+
+## 20. Measured agent inference resource optimization (v1.0 workload)
+
+The evaluation owner ran the same 32 synthetic requests before and after grounding hardening on the same RTX 5070 Ollama host. The tool result is now rendered directly, and incomplete, invalid or injection requests can be blocked without unnecessary inference.
+
+| Qwen2.5 3B workload | Before | After | Measured change |
+|---|---:|---:|---:|
+| LLM calls per 32 requests | 32 | 18 | −43.8% |
+| Total input + output tokens | 16,284 | 9,984 | −38.7% |
+| Mean tokens per evaluated request | 508.9 | 312.0 | −38.7% |
+| Direct external inference API fees per 1,000 tokens | USD 0 billed | USD 0 billed | Local inference |
+
+Source: [original reports](evaluation/results/pre_hardening/) and [post-hardening reports](evaluation/results/post_hardening/). On this workload the LLM-case p95 increased; reduced tokens did not establish lower latency or electricity cost. The measured resource-use optimization complements the keep-alive memory experiment in Section 19. Electricity rate, energy consumption and depreciation were not measured; no total economic savings are asserted. The later v1.1/v1.2 checks strengthen acceptance and are separate measurement revisions.
+
+### Final v1.2 model comparison (same GPU workload)
+
+Qwen2.5 used 10,161 input+output tokens, Qwen3 used 11,804. Both passed 32/32 end-to-end tests; Qwen2.5 used 13.9% fewer tokens, two retries, and one labelled application reference. These are measured resource proxies, not actual currency savings. Both local models had no direct vendor inference API fee. See [measured comparison](docs/LLM_MODEL_SELECTION.md#final-measured-v12-comparison-and-release-candidate-choice).

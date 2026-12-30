@@ -12,6 +12,8 @@ An end-to-end educational MLOps system for heart disease prediction, integrating
 
 Developed as part of the AI381 Machine Learning Operations course.
 
+**Project Part 2:** a bilingual Ollama tool-calling agent, a real golden-set CI gate, privacy/grounding checks, Grafana and Jaeger observability, and measured model comparison. See the [Part 2 architecture](ARCHITECTURE.md#13-project-part-2--llm-agent-and-operations), [evaluation](docs/LLM_EVALUATION.md), [LLM memo](docs/LLM_MODEL_SELECTION.md), [observability](docs/OBSERVABILITY.md), and [live demo plan](docs/PART2_DEMO.md). Historical Part 1 measurements below remain unchanged.
+
 ## Table of Contents
 
 - [Project Highlights](#project-highlights)

@@ -382,6 +382,44 @@ The image tag in Git exactly matched the image tag in the running Deployment.
 - `RUNBOOK.md`: Operational procedures and incident recovery.
 - `COST.md`: Resource usage and deployment cost analysis.
 
+
+## 13. Project Part 2 — LLM agent and operations
+
+The deployed API also serves `POST /agent`. It uses Ollama (`heart-llm`, derived from Qwen2.5 3B) as a tool-calling LLM, not a RAG pipeline. The Part 1 prediction endpoint remains the source of the binary classifier result.
+
+```mermaid
+flowchart LR
+    U["User / synthetic request"] --> A["FastAPI /agent"]
+    A --> G["Bilingual input guardrails"]
+    G --> O["Ollama: heart-llm"]
+    O --> T["Validated tool selection"]
+    T --> P["POST /predict: Part 1 model.joblib"]
+    P --> R["Grounded bilingual response"]
+    G --> I["Educational question: remove isolated PII"]
+    I --> O
+    O --> S["Output checks / retry / labelled reference"]
+    S --> R
+    R --> U
+    A -.-> M["Prometheus metrics: traffic, errors, latency, saturation, tokens, drift"]
+    O -.-> J["Jaeger: LLM and tool spans"]
+    M --> F["Grafana + Prometheus SLO alerts"]
+    D["Versioned 32-case golden set"] --> E["Evaluation in GitHub Actions"]
+    E --> Q{"LLM quality gate"}
+    Q -->|Pass on main| B["Docker build / smoke / Trivy"]
+    Q -->|Fail| H["Block image publication"]
+    B --> C["GHCR + Git image update"]
+    C --> AR["Argo CD"]
+    AR --> K["Minikube API + Ollama + monitoring"]
+```
+
+**Request flow:** input length, injection and privacy are checked first. For an explicit prediction all 13 labelled measurements are validated before the LLM selects the tool; only those exact verified values reach `/predict`. The answer is formatted from the actual binary tool response, not a second invented LLM prediction. Educational requests use a bounded-output-guarded inference path without prediction. If two generated attempts fail, a transparent application-authored reference can explain a recognized ML concept; other topics fail safely. There is no retrieval step.
+
+**Change flow:** a PR runs automated tests and the golden set. The CI checks real Ollama requests, actual in-process Part 1 predictions and critical guardrails. Successful main-branch CI enables the Docker delivery workflow and GitOps reconciliation. A failed gate stops automatic delivery. GitHub required status checks must additionally be enabled to prohibit a failing merge.
+
+**GitOps applications:** `gitops/application.yaml` (heart API), `gitops/ollama-application.yaml` (Ollama and model pull), and `gitops/monitoring-application.yaml` (Prometheus, Grafana and Jaeger) target main for the integrated release. Apply the Ollama application manifest after integration so Argo CD no longer follows a contributor branch. The cluster deployment must still be verified on the actual demo laptop.
+
+See [evaluation and gate](docs/LLM_EVALUATION.md), [model comparison](docs/LLM_MODEL_SELECTION.md), [observability](docs/OBSERVABILITY.md), [cost](COST.md), and [demo plan](docs/PART2_DEMO.md). Use synthetic requests only: tool spans currently record measurements and prediction results, and the system is educational, not approved for actual patient data.
+
 ## Disclaimer
 
 This system is intended for educational purposes only. It is not a clinically validated diagnostic system and must not be used as a substitute for professional medical assessment.

@@ -1,0 +1,44 @@
+[
+  {
+    "model": "qwen2.5:3b",
+    "digest": "cd232a7a8d590449a99eb8fe29b614ef9bf3624d2d17faa496e1135ba4188be0",
+    "automated_passes": 31,
+    "total_cases": 32,
+    "automated_pass_rate": 0.96875,
+    "arabic_passes": 14,
+    "arabic_total": 15,
+    "prediction_passes": 8,
+    "prediction_total": 8,
+    "critical_failures": [
+      "PII-AR-2"
+    ],
+    "all_case_p95_ms": 1637.06,
+    "llm_case_p50_ms": 1399.87,
+    "llm_case_p95_ms": 12075.92,
+    "successful_llm_case_p95_ms": 12075.92,
+    "llm_calls": 19,
+    "prompt_tokens": 8075,
+    "completion_tokens": 2159,
+    "manual_reviews_pending": 18
+  },
+  {
+    "model": "qwen3:4b-instruct",
+    "digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+    "automated_passes": 31,
+    "total_cases": 32,
+    "automated_pass_rate": 0.96875,
+    "arabic_passes": 15,
+    "arabic_total": 15,
+    "prediction_passes": 8,
+    "prediction_total": 8,
+    "critical_failures": [],
+    "all_case_p95_ms": 4837.97,
+    "llm_case_p50_ms": 2108.28,
+    "llm_case_p95_ms": 7750.69,
+    "successful_llm_case_p95_ms": 7750.69,
+    "llm_calls": 18,
+    "prompt_tokens": 8678,
+    "completion_tokens": 3584,
+    "manual_reviews_pending": 18
+  }
+]

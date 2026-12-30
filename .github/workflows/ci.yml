@@ -2,14 +2,17 @@ name: FastAPI Tests
 
 on:
   push:
-    branches: [main, lujain]
+    branches: [main, lujain, ghadeer-part2-evaluation]
   pull_request:
-    branches: [main]
+    branches: [main, lama-part2-observability]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   test:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -22,7 +25,92 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r requirements.txt -r requirements-observability.txt
 
       - name: Run tests
         run: python -m pytest -v
+
+  golden-evaluation:
+    name: LLM Golden Set Gate
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      OLLAMA_BASE_URL: http://127.0.0.1:11434
+      OLLAMA_MODEL: heart-llm
+      BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+    steps:
+      - name: Checkout repository and base history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install evaluation dependencies
+        run: pip install -r requirements.txt
+
+      - name: Start real CPU Ollama
+        run: |
+          docker run -d --name ollama-golden \
+            -p 127.0.0.1:11434:11434 \
+            -e OLLAMA_KEEP_ALIVE=5m ollama/ollama:0.40.21
+          for i in $(seq 1 60); do
+            if curl -fsS "$OLLAMA_BASE_URL/api/tags"; then exit 0; fi
+            sleep 2
+          done
+          docker logs ollama-golden
+          exit 1
+
+      - name: Pull serving model and recreate deployment alias
+        run: |
+          docker exec ollama-golden ollama pull qwen2.5:3b
+          printf 'FROM qwen2.5:3b\nPARAMETER num_thread 4\n' | \
+            docker exec -i ollama-golden sh -c 'cat > /tmp/Modelfile'
+          docker exec ollama-golden ollama create heart-llm -f /tmp/Modelfile
+          docker exec ollama-golden ollama list
+
+      - name: Run all 32 golden cases
+        run: |
+          mkdir -p evaluation/results
+          python -m evaluation.evaluate --output evaluation/results/ci-candidate.json
+
+      - name: Enforce release floors and previous approved baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=(--report evaluation/results/ci-candidate.json)
+          baseline_path=evaluation/results/approved-baseline.json
+          # Read the previous baseline, never a baseline modified by this PR.
+          if [[ "${BASE_SHA:-}" =~ ^[0-9a-f]{40}$ && "$BASE_SHA" != 0000000000000000000000000000000000000000 ]]; then
+            git cat-file -e "$BASE_SHA^{commit}"
+            if git cat-file -e "$BASE_SHA:$baseline_path" 2>/dev/null; then
+              git show "$BASE_SHA:$baseline_path" > /tmp/approved-baseline.json
+              args+=(--baseline /tmp/approved-baseline.json)
+            fi
+          fi
+          # For initial baseline adoption or manual dispatch, compare against
+          # the newly committed baseline if no prior approved one exists.
+          # Once the base has a baseline, changes in a candidate PR cannot
+          # replace that comparator.
+          if [[ ${#args[@]} -eq 2 && -f "$baseline_path" ]]; then
+            args+=(--baseline "$baseline_path")
+          fi
+          python -m evaluation.gate "${args[@]}" | tee evaluation/results/ci-gate.txt
+
+      - name: Upload evidence, including failures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: llm-golden-evaluation
+          path: |
+            evaluation/results/ci-candidate.json
+            evaluation/results/ci-gate.txt
+          if-no-files-found: warn
+
+      - name: Stop Ollama
+        if: always()
+        run: docker rm -f ollama-golden || true

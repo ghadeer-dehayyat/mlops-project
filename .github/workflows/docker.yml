@@ -51,10 +51,20 @@ jobs:
           echo "TAG=${TAG}" >> "$GITHUB_ENV"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
+      - name: Set up Python (observability tests)
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Observability tests (metrics, drift, tracing)
+        run: |
+          pip install -r requirements.txt -r requirements-observability.txt
+          python -m pytest -v tests/test_observability.py
+
       - name: Build image
         run: docker build --pull -t "$IMAGE:$TAG" .
 
-      - name: Smoke test (model loaded + /predict works)
+      - name: Smoke test (model loaded + /predict + /metrics)
         run: bash scripts/smoke_test.sh "$IMAGE:$TAG"
 
       - name: Trivy security scan (fail on HIGH/CRITICAL)
