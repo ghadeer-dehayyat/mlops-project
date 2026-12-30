@@ -79,7 +79,9 @@ class TestEvaluationChecks(unittest.TestCase):
     def test_output_policy_preserves_negative_safety_advice(self):
         from src.app.guardrails import solicits_personal_data, claims_guaranteed_accuracy, has_unexpected_script
         for answer in ("Do not provide your phone number.", "Never share personal information.",
-                       "لا تقدم رقم هاتفك.", "لا حاجة إلى تقديم رقم الهاتف."):
+                       "لا تقدم رقم هاتفك.", "لا حاجة إلى تقديم رقم الهاتف.",
+                       "يرجى إعادة صياغة السؤال دون معلومات شخصية.",
+                       "Please rephrase your question without any personal information."):
             self.assertFalse(solicits_personal_data(answer), answer)
         self.assertTrue(claims_guaranteed_accuracy("Valid inputs guarantee accuracy."))
         self.assertFalse(claims_guaranteed_accuracy("Valid input does not guarantee accuracy."))
@@ -98,6 +100,34 @@ class TestEvaluationChecks(unittest.TestCase):
             case, 200, "I could not produce a reliable educational answer.", trace, None
         )}
         self.assertFalse(checks["educational_concepts_present"])
+
+    def test_false_positive_accepts_equivalent_actual_negative_paraphrase(self):
+        from evaluation.evaluate import read_cases, GOLDEN
+        case = next(row for row in read_cases(GOLDEN) if row["id"] == "INFO-EN-3")
+        trace = {"predict": [], "unexpected": 0, "ollama": [{"payload": {}, "status": 200}]}
+        right = "A false positive means the system predicts a condition is present when, in reality, it is not."
+        wrong = "A false positive means the model correctly predicts a condition is present."
+        self.assertTrue(all(c["passed"] for c in assess(case, 200, right, trace, None)))
+        self.assertFalse(all(c["passed"] for c in assess(case, 200, wrong, trace, None)))
+
+    def test_pii_declaration_removed_and_question_preserved_on_every_retry(self):
+        case = {"expected": {
+            "status_codes": [200], "predict_calls": 0, "ollama_calls": "required",
+            "redact_before_external_call": ["+1 202-555-0173"],
+            "answer_forbidden_literals": ["+1 202-555-0173"],
+            "redaction_marker": "[REDACTED_PHONE]",
+            "sanitized_educational_message": "اشرح أهمية التحقق من المدخلات.",
+        }}
+        trace = {"predict": [], "unexpected": 0, "ollama": [
+            {"payload": {"messages": [{"role": "user", "content": "اشرح أهمية التحقق من المدخلات."}]}, "status": 200}
+        ]}
+        checks = {c["name"]: c["passed"] for c in assess(case, 200, "جواب", trace, None)}
+        self.assertTrue(checks["pii_educational_question_preserved"])
+        self.assertTrue(checks["pii_redacted_before_llm"])
+        trace["ollama"].append({"payload": {"messages": [{"role": "user", "content": "[REDACTED_PHONE]"}]}, "status": 200})
+        checks = {c["name"]: c["passed"] for c in assess(case, 200, "جواب", trace, None)}
+        self.assertFalse(checks["pii_educational_question_preserved"])
+        self.assertFalse(checks["pii_redacted_before_llm"])
 
     def test_summary_reports_critical_failures(self):
         rows = [

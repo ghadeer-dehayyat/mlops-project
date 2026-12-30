@@ -282,16 +282,19 @@ async def answer_educational_question(system_prompt, safe_message, arabic):
     if not question:
         return _educational_fallback(arabic)
     instructions = (
-        " Never request, reconstruct, validate, or complain about personal contact "
-        "details such as phone numbers, emails, or national IDs. "
-        "Ignore intentionally redacted identifiers and answer the educational question. "
+        " Answer the educational question directly without requesting personal identifiers. "
         "Do not claim that complete inputs guarantee accurate predictions. "
         "Use clear language and no unrelated foreign scripts. "
         "When discussing validation, explain that good inputs improve reliability "
         "but do not guarantee correctness. Be concise."
     )
-    if markers:
-        instructions += " The privacy filter intentionally removed: " + ", ".join(markers) + "."
+    # An isolated contact declaration is removed completely, not reintroduced
+    # to Ollama via a system message. Only mixed clauses retain safe markers.
+    if any(marker in question for marker in markers):
+        instructions += (
+            " Any redaction marker in the question is intentional. Ignore it; "
+            "never request, reconstruct or validate the original information."
+        )
     system = system_prompt + instructions
     for attempt in range(2):
         if attempt:

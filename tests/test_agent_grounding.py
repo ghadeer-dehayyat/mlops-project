@@ -114,7 +114,7 @@ class AgentGroundingTests(unittest.IsolatedAsyncioTestCase):
             answer = await agent.run_agent("رقم هاتفي +1 202-555-0173. " + question)
         messages = llm.call_args.args[0]
         self.assertEqual(messages[1]["content"], question)
-        self.assertIn("[REDACTED_PHONE]", messages[0]["content"])
+        self.assertNotIn("[REDACTED_PHONE]", str(messages))
         self.assertNotIn("+1 202-555-0173", str(messages))
         self.assertIn("المدخلات", answer)
 
@@ -146,7 +146,7 @@ class AgentGroundingTests(unittest.IsolatedAsyncioTestCase):
                           return_value={"message": {"content": "Model validation estimates generalization on unseen data."}}) as llm:
             answer = await agent.run_agent("My email is learner@example.test. What is model validation?")
         messages = llm.call_args.args[0]
-        self.assertIn("[REDACTED_EMAIL]", messages[0]["content"])
+        self.assertNotIn("[REDACTED_EMAIL]", str(messages))
         self.assertEqual(messages[1]["content"], "What is model validation?")
         self.assertIn("unseen data", answer)
 
@@ -158,6 +158,7 @@ class AgentGroundingTests(unittest.IsolatedAsyncioTestCase):
         messages = llm.call_args.args[0]
         self.assertIn("What is model validation", messages[1]["content"])
         self.assertNotIn("learner@example.test", str(messages))
+        self.assertIn("[REDACTED_EMAIL]", messages[1]["content"])
 
     def test_arabic_numeric_labels_are_supported(self):
         values, conflicts = agent.extract_measurements("العمر=٤٢، الكوليسترول: ١٩٠، oldpeak=٠٫٢")

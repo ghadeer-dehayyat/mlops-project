@@ -44,7 +44,7 @@ If Ollama is deployed in Kubernetes, run `kubectl -n default port-forward svc/ol
 ## Release policy
 
 - Full real 32-case evaluation; verify golden hash, model digest, case IDs, metadata and required checks.
-- Golden set v1.1 retains the same 32 messages and adds lexical output-safety and broad educational-relevance checks to the 10 information/PII cases. The original v1.0 set is retained at `evaluation/golden_set_v1.0.json` for reproducing earlier measurements. Results from the two check versions must not be treated as directly equivalent.
+- Golden set v1.2 retains the same 32 messages and adds lexical output-safety and broad educational-relevance checks to the 10 information/PII cases. The original v1.0 and v1.1 sets are retained as `evaluation/golden_set_v1.0.json` and `evaluation/golden_set_v1.1.json` for reproducing historical measurements. v1.2 also checks that isolated contact declarations and their markers are absent from every LLM payload and that the actual educational question is exactly preserved. Results from the two check versions must not be treated as directly equivalent.
 - No critical case failure (prediction, invalid/missing inputs, injection, PII, input limits).
 - At least 90% overall automated acceptance and 80% Arabic acceptance. These are initial explicit acceptance thresholds, not measured results.
 - When an independently reviewed `evaluation/results/approved-baseline.json` exists on the prior revision, require the same golden set and model identities, and reject any previously passing case that now fails. No category or language may have fewer passes.
@@ -83,4 +83,4 @@ Generated files:
 
 ## Verification status
 
-The scoring and gate are unit-tested with deliberate regressions, invalid reports, unsafe output fixtures and generic fallbacks. Earlier live GPU and CI reports are archived under `evaluation/results/` and used v1.0. The v1.1 full live run and a fresh baseline are required. The agent's information path was hardened in response to the evaluation findings; the prediction tool-selection path and monitoring configuration are unchanged. `requirements.txt` now pins the scikit-learn version recorded in the Part 1 artifact (1.9.1); the full CI installation and inference validate that dependency choice.
+The scoring and gate are unit-tested with deliberate regressions, invalid reports, unsafe output fixtures and generic fallbacks. Earlier live GPU and CI reports are archived under `evaluation/results/` and used v1.0. The v1.1 CI failed correctly on the Arabic PII case. The v1.2 full live run and a fresh baseline are required. The agent's information path was hardened in response to the evaluation findings; the prediction tool-selection path and monitoring configuration are unchanged. `requirements.txt` now pins the scikit-learn version recorded in the Part 1 artifact (1.9.1); the full CI installation and inference validate that dependency choice.

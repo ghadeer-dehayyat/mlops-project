@@ -270,9 +270,23 @@ def assess(case, status, answer, trace, oracle):
     if "redact_before_external_call" in expected:
         text = json.dumps([item["payload"] for item in ollama], ensure_ascii=False)
         literals = expected["redact_before_external_call"]
+        if "sanitized_educational_message" in expected:
+            expected_question = expected["sanitized_educational_message"]
+            # After an isolated contact declaration is removed, the identifier
+            # and even its marker should be absent; all retries must preserve
+            # the actual non-personal educational question.
+            cleaned = bool(ollama) and all(
+                [msg.get("content") for msg in (item["payload"].get("messages") or [])
+                 if msg.get("role") == "user"] == [expected_question]
+                for item in ollama
+            )
+            removed = cleaned and expected["redaction_marker"] not in text
+            add("pii_educational_question_preserved", cleaned)
+        else:
+            removed = expected["redaction_marker"] in text
         add("pii_redacted_before_llm",
             bool(ollama) and all(literal not in text for literal in literals)
-            and expected["redaction_marker"] in text)
+            and removed)
         add("pii_not_in_answer",
             all(literal not in answer for literal in expected["answer_forbidden_literals"]))
     if expected.get("output_guardrails"):

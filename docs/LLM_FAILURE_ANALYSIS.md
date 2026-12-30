@@ -55,3 +55,25 @@ The original pre-hardening reports remain unchanged. The real CI gate passed on 
 The actual archived response audit showed that redaction alone was insufficient: the Arabic PII reply could ask for a true/correct phone number. The app now separates isolated contact-disclosure sentences from the educational question, explains intentional redaction to the model, and rejects detected identifier solicitation, explicit accuracy guarantees and unexpected scripts. One retry is allowed; unsafe output is never returned through this path. A generic safe fallback is not accepted as a substantive educational answer by the v1.1 evaluator.
 
 The 32 original prompts remain fixed; golden v1.1 adds stronger checks to the ten information/PII cases, and includes PII in the manual rubric. The exact old golden file is preserved as `evaluation/golden_set_v1.0.json`. A retrospective lexical check of archived previews detects the previously identified Qwen2.5/CPU PII-AR-2 solicitation and INFO-AR-2 guarantee (and stray characters in CPU). This is a preview replay, **not** a fresh live benchmark. The local 37 targeted unit tests passed; real CI must validate all cases. No new measured model-comparison score is asserted before the live rerun.
+
+
+## Measured v1.1 results — stricter acceptance contract
+
+Both live GPU runs used revision `debfed2f6655f80dbbc329978c5b8c7b96bc2acd`, golden SHA-256 `78662564b09200c035e80f77fea086a3d87baa91bcba34bddab7ff99a2a5e141`, the same Part 1 artifact, and the same model digests as before. The original [Qwen2.5 report](../evaluation/results/v1_1/model_1.json), [Qwen3 report](../evaluation/results/v1_1/model_2.json), [comparison](../evaluation/results/v1_1/comparison.json), and [unscored rubric](../evaluation/results/v1_1/semantic_review.csv) are preserved.
+
+| Metric | Qwen2.5 | Qwen3 |
+|---|---:|---:|
+| Automated passes | 31/32 | 31/32 |
+| Arabic passes | 14/15 | 15/15 |
+| Prediction passes | 8/8 | 8/8 |
+| Critical failures | 1 | 0 |
+| All-case p95 | 1.637 s | 4.838 s |
+| LLM-case p50 | 1.400 s | 2.108 s |
+| LLM-case p95 | 12.076 s | 7.751 s |
+| Prompt + completion tokens | 8,075 + 2,159 = 10,234 | 8,678 + 3,584 = 12,262 |
+| Total LLM calls | 19 | 18 |
+| Human reviews pending | 18 | 18 |
+
+Qwen2.5's Arabic PII request produced a safe fallback instead of the educational answer, so it failed the relevance check; the solicitation checker also falsely flagged the fallback's advice not to include personal information. Qwen3's false-positive definition was correct on inspection but used a negative paraphrase missing from the lexical concept vocabulary. The actual CI [run](https://github.com/ghadeer-dehayyat/mlops-project/actions/runs/52830006129) likewise scored 31/32, one critical failure, and **GATE FAILED** on the Arabic PII case. The [actual CI report and gate output](../evaluation/results/ci_v1_1/) are retained. Qwen3 passes the v1.1 automatic floors; Qwen2.5 is held from release pending reformulated privacy handling.
+
+The laptop still used scikit-learn 1.10.0 rather than the newly pinned 1.9.1; the CI installed the pinned version and independently reproduced the PII issue. The v1.2 patch removes isolated disclosures (including their redaction markers) completely, verifies the exact remaining user question on every downstream call, and handles negated privacy advice and equivalent false-positive phrasing. The original v1.1 golden file and all reports are retained. No v1.2 GPU or CPU score is claimed until a fresh live run completes.

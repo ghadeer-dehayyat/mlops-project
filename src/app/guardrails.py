@@ -87,8 +87,8 @@ _CONTACT_ONLY = re.compile(
 def isolate_educational_question(sanitized: str) -> tuple[str, tuple[str, ...]]:
     """Remove isolated contact-disclosure sentences, not substantive questions.
 
-    Other mixed clauses remain redacted. The model receives only the markers
-    (never the original identifiers) plus a separate instruction to ignore them.
+    Other mixed clauses remain redacted. The returned marker list lets the
+    caller detect mixed clauses; isolated markers need not reach the LLM at all.
     """
     markers = tuple(sorted(set(_MARKER.findall(sanitized))))
     if not markers:
@@ -122,6 +122,9 @@ _NEGATION_PREFIX = re.compile(
     r"(?:do not|does not|don't|cannot|can't|not|never|should not|must not|no need to|not necessary to|"
     r"not required to|لا|لن|عدم|دون|بدون|غير ضروري|لا حاجة(?: إلى)?)\s*$"
 )
+_EXCLUDED_IDENTIFIER = re.compile(
+    rf"(?:\bwithout\s+(?:(?:any|your|the)\s+)?|(?:دون|بدون|من غير)\s+(?:أي\s+)?){_IDENTIFIER}"
+)
 
 
 def solicits_personal_data(answer: str) -> bool:
@@ -130,6 +133,8 @@ def solicits_personal_data(answer: str) -> bool:
     for pattern in _PII_REQUEST:
         for match in re.finditer(pattern, text):
             if re.match(r"(?:please|kindly|يرجى)\s+(?:do not|don't|never|عدم|لا)\b", match.group()):
+                continue
+            if _EXCLUDED_IDENTIFIER.search(match.group()):
                 continue
             if not _NEGATION_PREFIX.search(text[max(0, match.start() - 38):match.start()]):
                 return True

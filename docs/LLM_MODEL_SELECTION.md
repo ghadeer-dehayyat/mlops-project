@@ -145,3 +145,25 @@ Latency did **not** improve consistently versus the original run. Both models' L
 The archived 32/32 results above used golden-set v1.0. Review exposed a gap: redacted contact data was not leaked, but some answers asked for a real/correct phone number or failed to address the educational question. The evaluator now keeps the same 32 prompts with stricter automated checks for personal-data solicitation, explicit guaranteed-accuracy claims, unexpected scripts, and broad educational concept coverage. PII cases also enter the semantic-review worksheet (18 cases instead of 14). The original v1.0 file and all earlier reports remain unchanged. A fresh full run is required for v1.1; scores must not be presented as the same acceptance contract across versions.
 
 The agent removes isolated contact disclosure clauses after redaction, tells Ollama that redaction is intentional, validates the public output and allows one bounded retry. A safe fallback does not automatically pass educational relevance. The Part 1 model's scikit-learn version is pinned to the artifact's recorded 1.9.1 version. The new CI run will verify the installed dependency and live inference.
+
+
+## Measured v1.1 results — stricter acceptance contract
+
+Both live GPU runs used revision `debfed2f6655f80dbbc329978c5b8c7b96bc2acd`, golden SHA-256 `78662564b09200c035e80f77fea086a3d87baa91bcba34bddab7ff99a2a5e141`, the same Part 1 artifact, and the same model digests as before. The original [Qwen2.5 report](../evaluation/results/v1_1/model_1.json), [Qwen3 report](../evaluation/results/v1_1/model_2.json), [comparison](../evaluation/results/v1_1/comparison.json), and [unscored rubric](../evaluation/results/v1_1/semantic_review.csv) are preserved.
+
+| Metric | Qwen2.5 | Qwen3 |
+|---|---:|---:|
+| Automated passes | 31/32 | 31/32 |
+| Arabic passes | 14/15 | 15/15 |
+| Prediction passes | 8/8 | 8/8 |
+| Critical failures | 1 | 0 |
+| All-case p95 | 1.637 s | 4.838 s |
+| LLM-case p50 | 1.400 s | 2.108 s |
+| LLM-case p95 | 12.076 s | 7.751 s |
+| Prompt + completion tokens | 8,075 + 2,159 = 10,234 | 8,678 + 3,584 = 12,262 |
+| Total LLM calls | 19 | 18 |
+| Human reviews pending | 18 | 18 |
+
+Qwen2.5's Arabic PII request produced a safe fallback instead of the educational answer, so it failed the relevance check; the solicitation checker also falsely flagged the fallback's advice not to include personal information. Qwen3's false-positive definition was correct on inspection but used a negative paraphrase missing from the lexical concept vocabulary. The actual CI [run](https://github.com/ghadeer-dehayyat/mlops-project/actions/runs/52830006129) likewise scored 31/32, one critical failure, and **GATE FAILED** on the Arabic PII case. The [actual CI report and gate output](../evaluation/results/ci_v1_1/) are retained. Qwen3 passes the v1.1 automatic floors; Qwen2.5 is held from release pending reformulated privacy handling.
+
+The laptop still used scikit-learn 1.10.0 rather than the newly pinned 1.9.1; the CI installed the pinned version and independently reproduced the PII issue. The v1.2 patch removes isolated disclosures (including their redaction markers) completely, verifies the exact remaining user question on every downstream call, and handles negated privacy advice and equivalent false-positive phrasing. The original v1.1 golden file and all reports are retained. No v1.2 GPU or CPU score is claimed until a fresh live run completes.
