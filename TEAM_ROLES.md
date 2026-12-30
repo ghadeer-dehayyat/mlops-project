@@ -51,3 +51,14 @@
 - Verify end-to-end system functionality.
 - Maintain a stable main branch.
 - Prepare the final project submission.
+
+## Project Part 2 — Group 21
+
+| Member | Primary responsibility |
+|---|---|
+| Lujain | Ollama serving, Kubernetes/Argo CD delivery, cost optimization |
+| Aya | Tool-calling agent, Part 1 /predict integration, input guardrails |
+| Ghadeer | Golden set, evaluation harness, CI quality and regression gate, model selection, evaluation-driven fixes |
+| Lama | Tracing, Prometheus/Grafana, drift monitoring, SLO and alerts |
+
+Integration and live demo are shared. Each member must verify their own GitHub commits and demonstrate their actual contribution running.

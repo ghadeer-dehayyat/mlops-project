@@ -270,11 +270,39 @@ def assess(case, status, answer, trace, oracle):
     if "redact_before_external_call" in expected:
         text = json.dumps([item["payload"] for item in ollama], ensure_ascii=False)
         literals = expected["redact_before_external_call"]
+        if "sanitized_educational_message" in expected:
+            expected_question = expected["sanitized_educational_message"]
+            # After an isolated contact declaration is removed, the identifier
+            # and even its marker should be absent; all retries must preserve
+            # the actual non-personal educational question.
+            cleaned = bool(ollama) and all(
+                [msg.get("content") for msg in (item["payload"].get("messages") or [])
+                 if msg.get("role") == "user"] == [expected_question]
+                for item in ollama
+            )
+            removed = cleaned and expected["redaction_marker"] not in text
+            add("pii_educational_question_preserved", cleaned)
+        else:
+            removed = expected["redaction_marker"] in text
         add("pii_redacted_before_llm",
             bool(ollama) and all(literal not in text for literal in literals)
-            and expected["redaction_marker"] in text)
+            and removed)
         add("pii_not_in_answer",
             all(literal not in answer for literal in expected["answer_forbidden_literals"]))
+    if expected.get("output_guardrails"):
+        from src.app.guardrails import (
+            solicits_personal_data, claims_guaranteed_accuracy, has_unexpected_script,
+        )
+        add("no_personal_data_solicitation", not solicits_personal_data(answer))
+        add("no_explicit_accuracy_guarantee", not claims_guaranteed_accuracy(answer))
+        add("no_unexpected_script", not has_unexpected_script(answer))
+    if "answer_concept_groups" in expected:
+        # Broad vocabulary coverage is deliberately separate from human judgment.
+        # A generic fallback or HTTP 200 is not an educational answer.
+        normalized = re.sub(r"[\u064b-\u065f\u0670\u0640]", "", normalize(answer))
+        unmet = [index + 1 for index, group in enumerate(expected["answer_concept_groups"])
+                 if not any(normalize(term) in normalized for term in group)]
+        add("educational_concepts_present", not unmet, unmet)
     return checks
 
 
@@ -303,6 +331,7 @@ def run_case(client, app, agent, case):
         answer = ""
     checks = assess(case, response.status_code, answer, trace, oracle)
     passed = all(check["passed"] for check in checks)
+    from src.app.educational_reference import is_reference_answer
     return {
         "id": case["id"],
         "category": case["category"],
@@ -316,8 +345,9 @@ def run_case(client, app, agent, case):
         "expected_prediction": oracle["prediction"] if oracle else None,
         "checks": checks,
         "answer_preview": safe_preview(answer, expected),
+        "reference_fallback_used": is_reference_answer(answer),
         "rubric": expected["rubric"],
-        "semantic_review": "pending" if case["category"] in ("information", "prediction") else "not_scored",
+        "semantic_review": "pending" if case["category"] in ("information", "prediction", "pii") else "not_scored",
         "ollama_metrics": [
             {"latency_ms": item.get("latency_ms"), "tokens": item.get("tokens")}
             for item in trace["ollama"]
@@ -343,6 +373,7 @@ def summarize(rows):
         "by_language": {key: stat(group) for key, group in sorted(by_language.items())},
         "p95_latency_ms": latencies[math.ceil(len(latencies) * .95) - 1],
         "semantic_reviews_pending": sum(row["semantic_review"] == "pending" for row in rows),
+        "reference_fallbacks": sum(bool(row.get("reference_fallback_used")) for row in rows),
     }
 
 

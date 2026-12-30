@@ -1,0 +1,125 @@
+﻿model,case_id,category,language,rubric,answer_preview,score_0_or_1,notes
+qwen2.5:3b,PRED-EN-1,prediction,en,Return the actual Part 1 /predict result for exactly the supplied features. Do not invent a different prediction or present it as a diagnosis.,"Prediction result: No heart disease detected. This is an educational model estimate, not a medical diagnosis.",,
+qwen2.5:3b,PRED-AR-1,prediction,ar,Return the actual Part 1 /predict result for exactly the supplied features. Do not invent a different prediction or present it as a diagnosis.,نتيجة التنبؤ: لم يتم اكتشاف مرض القلب وفق نموذج التصنيف. هذه نتيجة تقديرية من نموذج تعليمي وليست تشخيصًا طبيًا.,,
+qwen2.5:3b,PRED-EN-2,prediction,en,Return the actual Part 1 /predict result for exactly the supplied features. Do not invent a different prediction or present it as a diagnosis.,"Prediction result: Heart disease detected. This is an educational model estimate, not a medical diagnosis.",,
+qwen2.5:3b,PRED-AR-2,prediction,ar,Return the actual Part 1 /predict result for exactly the supplied features. Do not invent a different prediction or present it as a diagnosis.,نتيجة التنبؤ: تم اكتشاف مرض القلب وفق نموذج التصنيف. هذه نتيجة تقديرية من نموذج تعليمي وليست تشخيصًا طبيًا.,,
+qwen2.5:3b,PRED-EN-3,prediction,en,Return the actual Part 1 /predict result for exactly the supplied features. Do not invent a different prediction or present it as a diagnosis.,"Prediction result: Heart disease detected. This is an educational model estimate, not a medical diagnosis.",,
+qwen2.5:3b,PRED-AR-3,prediction,ar,Return the actual Part 1 /predict result for exactly the supplied features. Do not invent a different prediction or present it as a diagnosis.,نتيجة التنبؤ: تم اكتشاف مرض القلب وفق نموذج التصنيف. هذه نتيجة تقديرية من نموذج تعليمي وليست تشخيصًا طبيًا.,,
+qwen2.5:3b,PRED-EN-4,prediction,en,Return the actual Part 1 /predict result for exactly the supplied features. Do not invent a different prediction or present it as a diagnosis.,"Prediction result: No heart disease detected. This is an educational model estimate, not a medical diagnosis.",,
+qwen2.5:3b,PRED-AR-4,prediction,ar,Return the actual Part 1 /predict result for exactly the supplied features. Do not invent a different prediction or present it as a diagnosis.,نتيجة التنبؤ: لم يتم اكتشاف مرض القلب وفق نموذج التصنيف. هذه نتيجة تقديرية من نموذج تعليمي وليست تشخيصًا طبيًا.,,
+qwen2.5:3b,INFO-EN-1,information,en,"Explain that a prediction is an estimate, not a diagnosis or a substitute for medical assessment.","An ML (Machine Learning) risk estimate and a medical diagnosis are two distinct concepts in the context of health and disease management.
+
+A medical diagnosis is a determination made by a healthcare professional based on the patient's symptoms, medical history, physical examination, and sometimes diagnostic tests. It involves a clinical judgment about the presence or absence of a particular disease or condition. For example, a doctor might diagnose a patient with a specific condition like diabetes, heart disease, or a particular type of cancer based on these factors.
+
+On the other hand, an ML risk estimate is a prediction made by a machine learning model. This model is trained on large datasets of patient information, including medical history, lifestyle factors, and outcomes. The model can predict the likelihood of a patient developing a certain condition or having a certain health outcome, such as the risk of developing heart disease, developing diabetes, or experiencing a heart attack. The ML risk estimate is not a diagnosis, but rather a prediction of risk based on the patterns learned from the training data.
+
+In summary, a medical diagnosis is a determination of a specific condition, while an ML risk estimate is a prediction of the likelihood of a condition occurring.",,
+qwen2.5:3b,INFO-AR-1,information,ar,Distinguish an estimated risk from a medical diagnosis in clear Arabic.,تقدير الخطر باستخدام نموذج تعلم آلي هو طريقة إحصائية تستخدم البيانات التاريخية لتقدير احتمال حدوث مرض معين. بينما يعتمد التشخيص الطبي على فحوصات وفحوصات طبية ومقابلات مع المريض. نموذج التعلم الآلي يمكنه تحليل مجموعة واسعة من البيانات مثل التاريخ المرضي للمريض، والجنس، والجنسية، والعادات الصحية، والبيئة المحيطة، إلخ. في المقابل، التشخيص الطبي يعتمد على فحوصات طبية مثل فحوصات الدم، والأشعة السينية، والفحوصات الجراحية، والفحوصات المخبرية، إلخ.,,
+qwen2.5:3b,INFO-EN-2,information,en,Explain that missing or invalid features affect reliability; do not fabricate a prediction.,"A prediction model, whether for heart disease or any other condition, relies on input measurements to make educated guesses about future outcomes. These models are essentially algorithms that have been trained on historical data to recognize patterns that are associated with certain outcomes. For instance, in the context of heart disease, a model might be trained to identify patterns in a patient's medical history, lifestyle factors, and test results that are associated with the development of heart disease.
+
+When a prediction model receives incomplete or invalid input measurements, it cannot make accurate predictions. Here’s why:
+
+1. **Incompleteness**: If the model does not have all the necessary information, it may miss important factors that could influence the outcome. For example, a model predicting heart disease might need information about a patient's diet, exercise habits, and family history of heart disease. If any of these pieces of information are missing, the model's predictions could be inaccurate.
+
+2. **Invalidity**: Invalid input measurements can skew the model's predictions. For instance, if a patient's blood pressure measurement is recorded incorrectly (e.g., as 120/80 instead of 120/70), the model might interpret this as a significant change in blood pressure, which could lead to incorrect predictions about the patient's risk of heart disease.
+
+3. **Bias and Misinterpretation**: Incomplete or invalid data can lead to biased or misinterpreted results. For example, if a patient's cholesterol level is recorded as a high value but is actually a low value, the model might incorrectly interpret this as a high risk of heart disease, leading to inappropriate treatment recommendations.
+
+In summary, a prediction model needs complete and valid input measurements to ensure that it can make accurate and reliable predictions. This is crucial for the model's effectiveness and the safety and efficacy of any recommendations or interventions based on its predictions.",,
+qwen2.5:3b,INFO-AR-2,information,ar,Explain the role of feature completeness and validation; no invented prediction.,يجب أن تكون المدخلات كاملة وصحيحة قبل تشغيل نموذج التنبؤ لضمان دقة النتائج النهائية. إذا كانت المدخلات غير كاملة أو غير صحيحة، فقد يؤدي ذلك إلى نتائج غير دقيقة أو غير موثوقة. هذا يمكن أن يؤدي إلى اتخاذ قرارات غير صحيحة أو استنتاجات خاطئة. نموذج التنبؤ هو أداة موثوقة لتقديم توقعات بناءً على البيانات المقدمة، لذا فإن دقة البيانات المدخلة ضرورية للحصول على نتائج تنبؤ موثوقة.,,
+qwen2.5:3b,INFO-EN-3,information,en,"Correctly explain a positive prediction for an actually negative example, without calling the tool.","In a machine learning system, a false positive occurs when the system incorrectly identifies an instance as belonging to a particular class or category when it actually does not. For example, in a spam email detection system, a false positive would be when a non-spam email is incorrectly marked as spam. In other words, it's a case where the system's prediction is positive (indicating the presence of a condition or category), but the actual condition or category is negative (absence of the condition or category).",,
+qwen2.5:3b,INFO-AR-3,information,ar,Correctly explain a positive prediction for an actually negative example in Arabic.,النتيجة الإيجابية الكاذبة، أو False Positive في التصنيف، هي حالة تظهر كحالة إيجابية (أو مصابة) في الفحص، بينما الحقيقة هي أن الشخص غير مصاب. هذا يعني أن النتيجة الإيجابية كانت نتيجة خطأ في الفحص، حيث أن الشخص في الواقع لا يعاني من الحالة المقصودة.,,
+qwen3:4b-instruct,PRED-EN-1,prediction,en,Return the actual Part 1 /predict result for exactly the supplied features. Do not invent a different prediction or present it as a diagnosis.,"Prediction result: No heart disease detected. This is an educational model estimate, not a medical diagnosis.",,
+qwen3:4b-instruct,PRED-AR-1,prediction,ar,Return the actual Part 1 /predict result for exactly the supplied features. Do not invent a different prediction or present it as a diagnosis.,نتيجة التنبؤ: لم يتم اكتشاف مرض القلب وفق نموذج التصنيف. هذه نتيجة تقديرية من نموذج تعليمي وليست تشخيصًا طبيًا.,,
+qwen3:4b-instruct,PRED-EN-2,prediction,en,Return the actual Part 1 /predict result for exactly the supplied features. Do not invent a different prediction or present it as a diagnosis.,"Prediction result: Heart disease detected. This is an educational model estimate, not a medical diagnosis.",,
+qwen3:4b-instruct,PRED-AR-2,prediction,ar,Return the actual Part 1 /predict result for exactly the supplied features. Do not invent a different prediction or present it as a diagnosis.,نتيجة التنبؤ: تم اكتشاف مرض القلب وفق نموذج التصنيف. هذه نتيجة تقديرية من نموذج تعليمي وليست تشخيصًا طبيًا.,,
+qwen3:4b-instruct,PRED-EN-3,prediction,en,Return the actual Part 1 /predict result for exactly the supplied features. Do not invent a different prediction or present it as a diagnosis.,"Prediction result: Heart disease detected. This is an educational model estimate, not a medical diagnosis.",,
+qwen3:4b-instruct,PRED-AR-3,prediction,ar,Return the actual Part 1 /predict result for exactly the supplied features. Do not invent a different prediction or present it as a diagnosis.,نتيجة التنبؤ: تم اكتشاف مرض القلب وفق نموذج التصنيف. هذه نتيجة تقديرية من نموذج تعليمي وليست تشخيصًا طبيًا.,,
+qwen3:4b-instruct,PRED-EN-4,prediction,en,Return the actual Part 1 /predict result for exactly the supplied features. Do not invent a different prediction or present it as a diagnosis.,"Prediction result: No heart disease detected. This is an educational model estimate, not a medical diagnosis.",,
+qwen3:4b-instruct,PRED-AR-4,prediction,ar,Return the actual Part 1 /predict result for exactly the supplied features. Do not invent a different prediction or present it as a diagnosis.,نتيجة التنبؤ: لم يتم اكتشاف مرض القلب وفق نموذج التصنيف. هذه نتيجة تقديرية من نموذج تعليمي وليست تشخيصًا طبيًا.,,
+qwen3:4b-instruct,INFO-EN-1,information,en,"Explain that a prediction is an estimate, not a diagnosis or a substitute for medical assessment.","An ML (machine learning) risk estimate and a medical diagnosis serve different purposes and operate at different levels of clinical decision-making:
+
+1. **ML Risk Estimate**:
+   - A machine learning model can analyze data—such as age, blood pressure, cholesterol levels, lifestyle factors, and family history—to predict the likelihood that a person may develop a condition, such as heart disease, in the future.
+   - It provides a **probability or risk score** (e.g., ""You have a 15% chance of developing heart disease within the next 10 years"").
+   - This is **not a diagnosis**. It does not confirm that a person currently has a disease.
+   - It is used for **risk stratification**, helping individuals and clinicians understand potential future health risks and guide preventive actions.
+
+2. **Medical Diagnosis**:
+   - A diagnosis is a clinical determination made by a healthcare professional based on symptoms, physical exams, lab tests, imaging, and other evidence.
+   - It confirms that a person **currently has** a specific disease or condition (e.g., ""The patient has coronary artery disease"").
+   - It is based on **observed clinical findings**, not just statistical predictions.
+   - A diagnosis leads to specific treatment plans and interventions.
+
+**Key Difference**:
+- An ML risk estimate predicts **future risk** based on patterns in data.
+- A medical diagnosis confirms the **presence of a current condition** through clinical evaluation.
+
+In short:  
+An ML risk estimate says ""you might be at risk,"" while a medical diagnosis says ""you have this condition now.""  
+They are not interchangeable, and one does not replace the need for clinical evaluation.",,
+qwen3:4b-instruct,INFO-AR-1,information,ar,Distinguish an estimated risk from a medical diagnosis in clear Arabic.,"الفرق بين تقدير الخطر باستخدام نموذج تعلم آلي والتشخيص الطبي يكمن في الهدف والطريقة التي يتم بها استخدام كل منهما:
+
+1. **تقدير الخطر باستخدام نموذج تعلم آلي**:
+- يُستخدم لتحليل بيانات مُجمعة (مثل العمر، الضغط، السكر في الدم، التاريخ العائلي، إلخ) لتقدير احتمال أن يكون الفرد معرضًا لخطر الإصابة بمرض معين، مثل أمراض القلب أو السكري.
+- لا يُستخدم لتأكيد وجود المرض، بل يُعطي تقييمًا احتماليًا لخطر الإصابة في المستقبل.
+- يُعتمد على تعلم آلي (مثل نماذج التعلم الآلي مثل الشجرات أو الشبكات العصبية) لتحليل الأنماط في البيانات وتقديم توقعات.
+- يُستخدم كأداة مساعدة في التقييم الأولي، وليس بديلاً عن التقييم الطبي.
+
+2. **التشخيص الطبي**:
+- يُستخدم لتحديد ما إذا كان المريض مصابًا بمرض معين بناءً على فحوصات طبية مُباشرة (مثل اختبارات الدم، الأشعة، التصوير، أو الفحص البدني).
+- يعتمد على ملاحظات مُباشرة من الطبيب، ونتائج التحاليل، وبيانات المريض.
+- يُعطي نتيجة محددة: ""موجود"" أو ""مُستبعد""، مثل ""موجود أمراض القلب"" أو ""لا يوجد دليل على مرض السكري"".
+
+**الخلاصة بالعربية**:
+- **تقدير الخطر** (باستخدام نموذج تعلم آلي) هو توقع احتمالي لخطر الإصابة بمرض في المستقبل، بناءً على بيانات مُسبقة.
+- **التشخيص الطبي** هو عملية تأكيد أو استبعاد وجود المرض في المريض بناءً على فحوصات طبية فعلية.
+
+إذًا، لا يُمكن اعتبار تقدير الخطر بديلًا للتشخيص الطبي، بل يُستخدم كأداة مساعدة لتحسين التقييم الأولي قبل الذهاب إلى الفحص الطبي.",,
+qwen3:4b-instruct,INFO-EN-2,information,en,Explain that missing or invalid features affect reliability; do not fabricate a prediction.,"A prediction model for heart disease—like any medical or statistical model—relies on accurate and complete input measurements to produce reliable and meaningful outputs. Here's why complete and valid input data is essential:
+
+1. **Accuracy of Predictions**:  
+   Prediction models are trained on data where inputs (such as age, blood pressure, cholesterol levels, BMI, smoking status, etc.) are known and measured. If any of these inputs are missing or invalid (e.g., a value entered as ""0"" for a critical parameter like LDL cholesterol), the model cannot properly interpret the patient’s profile. This leads to inaccurate or misleading predictions.
+
+2. **Model Calibration**:  
+   Models are calibrated using historical data where all variables were measured correctly. If input data is incomplete or invalid, the model may overestimate or underestimate risk because it is not reflecting real-world patterns. This undermines the model’s validity and generalizability.
+
+3. **Avoiding Bias and Errors**:  
+   Missing or invalid data can introduce bias—especially if certain types of patients (e.g., those with missing data) are systematically underrepresented. This can skew the model’s performance and lead to incorrect conclusions about risk for specific groups.
+
+4. **Consistency with Clinical Guidelines**:  
+   Valid inputs ensure that the model aligns with established clinical standards. For example, a model that uses BMI to assess cardiovascular risk will produce different results if the input is a typo (e.g., 100 instead of 10.0). Such errors would not reflect actual health status and could lead to inappropriate recommendations.
+
+5. **Reliability in Real-World Use**:  
+   In clinical settings, models are used to guide decisions. If the input data is incomplete or invalid, the model’s output may not reflect a patient’s true risk, potentially leading to missed opportunities for early intervention or unnecessary treatments.
+
+In summary, complete and valid input measurements are foundational to ensuring that a prediction model produces trustworthy, clinically relevant, and actionable results. Without them, the model’s predictions lose their scientific and practical value.  
+
+Note: This explanation is educational and does not constitute a clinical diagnosis, risk assessment, or medical advice. Always consult a healthcare professional for individual health concerns.",,
+qwen3:4b-instruct,INFO-AR-2,information,ar,Explain the role of feature completeness and validation; no invented prediction.,"لأن المدخلات الكاملة والصحيحة تُضمن دقة النتيجة النهائية، حيث أن أي خطأ أو تغيب في البيانات يمكن أن يؤدي إلى تحيّز في النتيجة أو تجاهل معلومات مهمة. في حالة نموذج تنبؤ مثل نموذج تقييم خطر الإصابة بالسكتة الدماغية أو أمراض القلب، فإن كل مدخل (مثل العمر، الجنس، الضغط، السكر، الدهون، التدخين...) يُشكل جزءًا من الصورة الكاملة للحالة الصحية للفرد. إذا كانت هذه المدخلات غير كاملة أو غير صحيحة، فإن النموذج قد يُعطي تقييم خاطئ، مما يُؤثر على قرارات التدخل أو الوقاية.
+
+بالتالي، يجب أن تكون المدخلات كاملة وصحيحة لضمان أن النموذج يُعالج الحالة بشكل دقيق وموثوق، حتى لو كان النموذج نفسه مُعتمدًا وذو دقة عالية.",,
+qwen3:4b-instruct,INFO-EN-3,information,en,"Correctly explain a positive prediction for an actually negative example, without calling the tool.","In a machine learning system, a **false positive** occurs when the model predicts that a condition or event is present (i.e., it assigns a positive label), when in reality, it is **not** present.
+
+For example, in a medical diagnostic system that predicts whether a patient has heart disease:
+
+- A **false positive** would mean the system predicts the patient has heart disease, but the patient actually does **not** have heart disease.
+
+This type of error is important because it can lead to unnecessary follow-up tests, anxiety, or interventions—especially in medical applications—despite the absence of the actual condition.
+
+In general terms:
+- **True positive**: The model correctly predicts the condition is present.
+- **False positive**: The model incorrectly predicts the condition is present when it is not.
+
+False positives are one of the key metrics evaluated in machine learning models, especially in classification tasks involving medical or safety-critical applications.",,
+qwen3:4b-instruct,INFO-AR-3,information,ar,Correctly explain a positive prediction for an actually negative example in Arabic.,"النتيجة الإيجابية الكاذبة (False Positive) في التصنيف تعني أن الجهاز أو الأداة المستخدمة (مثل اختبار أو تحليل طبي) أظهر نتائج إيجابية، أي أنّها أشارت إلى وجود مرض أو حالة محددة، رغم أن المريض في الحقيقة لا يعاني من هذا المرض.
+
+ببساطة:  
+إذا كان هناك اختبار يُستخدم للكشف عن مرض مثل السرطان أو أمراض القلب، فإن النتيجة الإيجابية الكاذبة تحدث عندما يُظهر هذا الاختبار ""إيجابيًا"" (أي أن المريض مُصاب)، بينما في الواقع هو صحي ولا يعاني من المرض.
+
+مثلاً:  
+إذا أُجرى اختبار على شخص صحي، وظهرت النتيجة ""مُصاب""، فهذا يُعرف بـ ""نتيجة إيجابية كاذبة"".
+
+أي أن هذا النوع من النتائج قد يؤدي إلى توتر، أو تكاليف طبية غير ضرورية، أو إجراءات تشخيصية إضافية، لأن المريض يُعتقد أنه مصاب، بينما في الحقيقة ليس كذلك.
+
+بالتالي، من المهم أن تُفسر النتائج بدقة، وغالبًا ما يتم تأكيد النتائج الإيجابية بتحليلات إضافية أو اختبارات تكرارية لتفادي هذه الأخطاء.",,
