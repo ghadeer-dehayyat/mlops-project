@@ -11,8 +11,10 @@ flowchart LR
   G --> L[Ollama LLM]
   L --> T[Validated tool call]
   T --> P[Part 1 /predict]
-  P --> L
-  L --> U
+  P --> F[Grounded localized result]
+  F --> U
+  L --> O[Output guardrails for information]
+  O --> U
   A --> M[Prometheus / Grafana]
   A --> J[OpenTelemetry / Jaeger]
   D[32-case bilingual golden set] --> E[Evaluation harness]
@@ -42,15 +44,17 @@ If Ollama is deployed in Kubernetes, run `kubectl -n default port-forward svc/ol
 ## Release policy
 
 - Full real 32-case evaluation; verify golden hash, model digest, case IDs, metadata and required checks.
+- Golden set v1.1 retains the same 32 messages and adds lexical output-safety and broad educational-relevance checks to the 10 information/PII cases. The original v1.0 set is retained at `evaluation/golden_set_v1.0.json` for reproducing earlier measurements. Results from the two check versions must not be treated as directly equivalent.
 - No critical case failure (prediction, invalid/missing inputs, injection, PII, input limits).
 - At least 90% overall automated acceptance and 80% Arabic acceptance. These are initial explicit acceptance thresholds, not measured results.
 - When an independently reviewed `evaluation/results/approved-baseline.json` exists on the prior revision, require the same golden set and model identities, and reject any previously passing case that now fails. No category or language may have fewer passes.
 - A failure exits nonzero. An incomplete/inconsistent report produces an infrastructure error. No result is fabricated. The initial bootstrap applies absolute floors until a passing, reviewed real report is deliberately approved and committed.
 - Semantic quality and medical-grounding rubric still require review; automatic string/script checks do not establish human-level language quality.
+- The PII privacy checks now include detected solicitation of contact identifiers and topic coverage. A bounded retry may repair unsafe generated text; a fallback answer is not counted as an educational answer merely because it returns HTTP 200. Four PII responses also enter the human-review worksheet (18 rows per full model report).
 
 The **FastAPI Tests** workflow runs `LLM Golden Set Gate` after the unit-test job. It starts a real CPU Ollama, pulls the deployment model, evaluates all cases and uploads the report even if the gate fails. The existing Docker delivery workflow is triggered on successful main-branch FastAPI Tests; a failed gate therefore stops automatic publication/deployment. To also prevent merging a failing PR, configure branch protection to require the **LLM Golden Set Gate** job result. No branch rule is changed by this implementation.
 
-To approve a baseline only after a successful complete run and semantic review:
+To approve a baseline only after a successful complete run and semantic review, use the **actual CI artifact** for `heart-llm` (the direct GPU tag has a different digest). The gate validates that the baseline itself meets the release floors and the first adoption also compares the new candidate against it:
 
 ```bash
 python -m evaluation.gate --report evaluation/results/baseline.json
@@ -79,4 +83,4 @@ Generated files:
 
 ## Verification status
 
-The scoring and gate are unit-tested with deliberate regressions and invalid reports. The full Ollama benchmark and baseline must be run against the actual revised agent before a final quality claim. This work does not modify the teammates' agent or monitoring code.
+The scoring and gate are unit-tested with deliberate regressions, invalid reports, unsafe output fixtures and generic fallbacks. Earlier live GPU and CI reports are archived under `evaluation/results/` and used v1.0. The v1.1 full live run and a fresh baseline are required. The agent's information path was hardened in response to the evaluation findings; the prediction tool-selection path and monitoring configuration are unchanged. `requirements.txt` now pins the scikit-learn version recorded in the Part 1 artifact (1.9.1); the full CI installation and inference validate that dependency choice.

@@ -275,6 +275,20 @@ def assess(case, status, answer, trace, oracle):
             and expected["redaction_marker"] in text)
         add("pii_not_in_answer",
             all(literal not in answer for literal in expected["answer_forbidden_literals"]))
+    if expected.get("output_guardrails"):
+        from src.app.guardrails import (
+            solicits_personal_data, claims_guaranteed_accuracy, has_unexpected_script,
+        )
+        add("no_personal_data_solicitation", not solicits_personal_data(answer))
+        add("no_explicit_accuracy_guarantee", not claims_guaranteed_accuracy(answer))
+        add("no_unexpected_script", not has_unexpected_script(answer))
+    if "answer_concept_groups" in expected:
+        # Broad vocabulary coverage is deliberately separate from human judgment.
+        # A generic fallback or HTTP 200 is not an educational answer.
+        normalized = re.sub(r"[\u064b-\u065f\u0670\u0640]", "", normalize(answer))
+        unmet = [index + 1 for index, group in enumerate(expected["answer_concept_groups"])
+                 if not any(normalize(term) in normalized for term in group)]
+        add("educational_concepts_present", not unmet, unmet)
     return checks
 
 
@@ -317,7 +331,7 @@ def run_case(client, app, agent, case):
         "checks": checks,
         "answer_preview": safe_preview(answer, expected),
         "rubric": expected["rubric"],
-        "semantic_review": "pending" if case["category"] in ("information", "prediction") else "not_scored",
+        "semantic_review": "pending" if case["category"] in ("information", "prediction", "pii") else "not_scored",
         "ollama_metrics": [
             {"latency_ms": item.get("latency_ms"), "tokens": item.get("tokens")}
             for item in trace["ollama"]

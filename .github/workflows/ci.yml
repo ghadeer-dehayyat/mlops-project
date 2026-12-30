@@ -92,6 +92,13 @@ jobs:
               args+=(--baseline /tmp/approved-baseline.json)
             fi
           fi
+          # For initial baseline adoption or manual dispatch, compare against
+          # the newly committed baseline if no prior approved one exists.
+          # Once the base has a baseline, changes in a candidate PR cannot
+          # replace that comparator.
+          if [[ ${#args[@]} -eq 2 && -f "$baseline_path" ]]; then
+            args+=(--baseline "$baseline_path")
+          fi
           python -m evaluation.gate "${args[@]}" | tee evaluation/results/ci-gate.txt
 
       - name: Upload evidence, including failures

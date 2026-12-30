@@ -7,7 +7,10 @@ import httpx
 from pydantic import ValidationError
 
 from src.app.schemas import HeartDiseaseInput
-from src.app.guardrails import validate_agent_input, redact_pii
+from src.app.guardrails import (
+    validate_agent_input, redact_pii, isolate_educational_question,
+    solicits_personal_data, claims_guaranteed_accuracy, has_unexpected_script,
+)
 
 
 OLLAMA_URL = os.getenv(
@@ -256,6 +259,56 @@ def format_prediction(prediction_result: dict, arabic: bool) -> str:
     )
 
 
+def _educational_fallback(arabic: bool) -> str:
+    return _localized(
+        arabic,
+        "I could not produce a reliable educational answer. Please rephrase your question without personal identifiers.",
+        "تعذر تقديم إجابة تعليمية موثوقة. يرجى إعادة صياغة السؤال دون معلومات شخصية.",
+    )
+
+
+def _safe_educational_answer(answer: str) -> bool:
+    return (
+        isinstance(answer, str)
+        and bool(answer.strip())
+        and not solicits_personal_data(answer)
+        and not claims_guaranteed_accuracy(answer)
+        and not has_unexpected_script(answer)
+    )
+
+
+async def answer_educational_question(system_prompt, safe_message, arabic):
+    question, markers = isolate_educational_question(safe_message)
+    if not question:
+        return _educational_fallback(arabic)
+    instructions = (
+        " Never request, reconstruct, validate, or complain about personal contact "
+        "details such as phone numbers, emails, or national IDs. "
+        "Ignore intentionally redacted identifiers and answer the educational question. "
+        "Do not claim that complete inputs guarantee accurate predictions. "
+        "Use clear language and no unrelated foreign scripts. "
+        "When discussing validation, explain that good inputs improve reliability "
+        "but do not guarantee correctness. Be concise."
+    )
+    if markers:
+        instructions += " The privacy filter intentionally removed: " + ", ".join(markers) + "."
+    system = system_prompt + instructions
+    for attempt in range(2):
+        if attempt:
+            system = system_prompt + instructions + (
+                " The previous response failed an output check. Answer the question directly; "
+                "never ask for contact details, avoid absolute guarantees, and use only the requested language."
+            )
+        messages = [{"role": "system", "content": system},
+                    {"role": "user", "content": question}]
+        result = await call_ollama(messages)
+        answer = (result.get("message") or {}).get("content", "")
+        if _safe_educational_answer(answer):
+            return redact_pii(answer)
+    # A retry is bounded; unsafe text is never returned to the user.
+    return _educational_fallback(arabic)
+
+
 # --------------------------------------------------
 # 4. Run the agent: guard, validate, select the tool, execute, ground the result
 # --------------------------------------------------
@@ -281,8 +334,7 @@ async def run_agent(user_message: str) -> str:
                 {"role": "user", "content": safe_message}]
 
     if not prediction_requested:
-        result = await call_ollama(messages)
-        return redact_pii(result.get("message", {}).get("content", ""))
+        return await answer_educational_question(system_prompt, safe_message, arabic)
 
     if conflicts:
         fields = ", ".join(sorted(conflicts))

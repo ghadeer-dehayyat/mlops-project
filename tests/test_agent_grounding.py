@@ -107,6 +107,58 @@ class AgentGroundingTests(unittest.IsolatedAsyncioTestCase):
         llm.assert_not_called()
         tool.assert_not_called()
 
+    async def test_isolated_phone_disclosure_is_not_a_question(self):
+        question = "اشرح أهمية التحقق من المدخلات."
+        with patch.object(agent, "call_ollama", new_callable=AsyncMock,
+                          return_value={"message": {"content": "التحقق من المدخلات يحسن موثوقية البيانات."}}) as llm:
+            answer = await agent.run_agent("رقم هاتفي +1 202-555-0173. " + question)
+        messages = llm.call_args.args[0]
+        self.assertEqual(messages[1]["content"], question)
+        self.assertIn("[REDACTED_PHONE]", messages[0]["content"])
+        self.assertNotIn("+1 202-555-0173", str(messages))
+        self.assertIn("المدخلات", answer)
+
+    async def test_output_solicitation_is_retried_without_echoing_it(self):
+        bad = "الرقم الهاتفي يجب أن يكون رقمًا حقيقيًا. يرجى تقديم رقم الهاتف."
+        good = "التحقق من المدخلات يساعد على كشف الأخطاء."
+        with patch.object(agent, "call_ollama", new_callable=AsyncMock,
+                          side_effect=[{"message": {"content": bad}}, {"message": {"content": good}}]) as llm:
+            answer = await agent.run_agent("رقم هاتفي +1 202-555-0173. اشرح أهمية التحقق من المدخلات.")
+        self.assertEqual(llm.await_count, 2)
+        self.assertEqual(answer, good)
+        self.assertNotIn(bad, str(llm.call_args.args[0]))
+
+    async def test_persistent_unsafe_output_fails_closed(self):
+        for bad in ("Please provide your real phone number.",
+                    "Valid inputs guarantee accuracy.",
+                    "النتيجة غير دقيقة 误导ة."):
+            with self.subTest(bad=bad), patch.object(
+                agent, "call_ollama", new_callable=AsyncMock,
+                return_value={"message": {"content": bad}}
+            ) as llm:
+                answer = await agent.run_agent("Explain the importance of input validation.")
+                self.assertEqual(llm.await_count, 2)
+                self.assertNotIn(bad, answer)
+                self.assertIn("could not produce", answer)
+
+    async def test_redacted_email_does_not_require_contact_information(self):
+        with patch.object(agent, "call_ollama", new_callable=AsyncMock,
+                          return_value={"message": {"content": "Model validation estimates generalization on unseen data."}}) as llm:
+            answer = await agent.run_agent("My email is learner@example.test. What is model validation?")
+        messages = llm.call_args.args[0]
+        self.assertIn("[REDACTED_EMAIL]", messages[0]["content"])
+        self.assertEqual(messages[1]["content"], "What is model validation?")
+        self.assertIn("unseen data", answer)
+
+    async def test_mixed_disclosure_is_redacted_without_losing_question(self):
+        request = "What is model validation if my email is learner@example.test?"
+        with patch.object(agent, "call_ollama", new_callable=AsyncMock,
+                          return_value={"message": {"content": "Model validation measures performance on unseen data."}}) as llm:
+            await agent.run_agent(request)
+        messages = llm.call_args.args[0]
+        self.assertIn("What is model validation", messages[1]["content"])
+        self.assertNotIn("learner@example.test", str(messages))
+
     def test_arabic_numeric_labels_are_supported(self):
         values, conflicts = agent.extract_measurements("العمر=٤٢، الكوليسترول: ١٩٠، oldpeak=٠٫٢")
         self.assertEqual(values, {"age": 42, "chol": 190, "oldpeak": 0.2})

@@ -49,3 +49,9 @@ python -m evaluation.benchmark \
 ```
 
 The original pre-hardening reports remain unchanged. The real CI gate passed on run #37; the human response review and identity-matched approved baseline remain pending. Do not promote either candidate merely because the unit tests pass. The previously observed scikit-learn serialization warning should be resolved by reproducing the training-compatible dependency environment before final validation.
+
+## Follow-up: output privacy and response quality (v1.1)
+
+The actual archived response audit showed that redaction alone was insufficient: the Arabic PII reply could ask for a true/correct phone number. The app now separates isolated contact-disclosure sentences from the educational question, explains intentional redaction to the model, and rejects detected identifier solicitation, explicit accuracy guarantees and unexpected scripts. One retry is allowed; unsafe output is never returned through this path. A generic safe fallback is not accepted as a substantive educational answer by the v1.1 evaluator.
+
+The 32 original prompts remain fixed; golden v1.1 adds stronger checks to the ten information/PII cases, and includes PII in the manual rubric. The exact old golden file is preserved as `evaluation/golden_set_v1.0.json`. A retrospective lexical check of archived previews detects the previously identified Qwen2.5/CPU PII-AR-2 solicitation and INFO-AR-2 guarantee (and stray characters in CPU). This is a preview replay, **not** a fresh live benchmark. The local 37 targeted unit tests passed; real CI must validate all cases. No new measured model-comparison score is asserted before the live rerun.

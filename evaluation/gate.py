@@ -37,6 +37,11 @@ def expected_checks(case):
         checks.add("invalid_measurement_rejected")
     if "redact_before_external_call" in e:
         checks.update(("pii_redacted_before_llm", "pii_not_in_answer"))
+    if e.get("output_guardrails"):
+        checks.update(("no_personal_data_solicitation", "no_explicit_accuracy_guarantee",
+                       "no_unexpected_script"))
+    if "answer_concept_groups" in e:
+        checks.add("educational_concepts_present")
     return checks
 
 
@@ -107,6 +112,9 @@ def gate(candidate, golden, baseline=None):
 
     if baseline is not None:
         _, previous = validate_report(baseline, golden)
+        baseline_failures, _ = gate(baseline, golden)
+        if baseline_failures:
+            raise ValueError("Approved baseline fails release floors: " + "; ".join(baseline_failures))
         if candidate["model_artifact_sha256"] != baseline["model_artifact_sha256"]:
             raise ValueError("ML artifact changed: approve a new baseline explicitly")
         if candidate["ollama_model_info"]["digest"] != baseline["ollama_model_info"]["digest"]:

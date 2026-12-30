@@ -74,6 +74,12 @@ class TestReleaseGate(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_report(self.report, self.golden)
 
+    def test_v11_requires_all_output_checks(self):
+        case = {"expected": {"status_codes": [200], "output_guardrails": True,
+                             "answer_language": "ar", "answer_concept_groups": [["المدخلات"]]}}
+        self.assertTrue({"no_personal_data_solicitation", "no_explicit_accuracy_guarantee",
+                         "no_unexpected_script", "educational_concepts_present"}.issubset(expected_checks(case)))
+
     def test_rejects_forged_pass_flag(self):
         self.report["cases"][0]["checks"][0]["passed"] = False
         with self.assertRaises(ValueError):
@@ -83,6 +89,12 @@ class TestReleaseGate(unittest.TestCase):
         baseline = copy.deepcopy(self.report)
         baseline["ollama_model_info"]["digest"] = "other-model"
         with self.assertRaises(ValueError):
+            gate(self.report, self.golden, baseline)
+
+    def test_rejects_baseline_that_fails_release_floors(self):
+        baseline = copy.deepcopy(self.report)
+        self.fail_case(baseline, 0)
+        with self.assertRaisesRegex(ValueError, "Approved baseline fails"):
             gate(self.report, self.golden, baseline)
 
     def test_benchmark_distinct_models(self):
