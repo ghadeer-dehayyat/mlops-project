@@ -1,11 +1,13 @@
 # LLM model-selection memo — Part 2
 
 **Owner:** Ghadeer (evaluation and model selection).  
-**Status:** measured head-to-head benchmark completed on 30 December 2026; provisional model decision recorded; semantic review and release approval remain pending.
+**Status:** pre- and post-hardening head-to-head benchmarks completed on 30 December 2026; Qwen2.5 selected as the release candidate; semantic review and release approval remain pending.
 
 ## Decision to make
 
-Select an LLM for the educational Heart Disease agent. It must preserve the actual Part 1 tool result, refuse unsafe/incomplete inputs appropriately, and answer in English and Arabic. The serving candidate is currently `heart-llm` (derived from `qwen2.5:3b`); this is an operational starting point, not evidence that it beats the alternative.
+Select an LLM for the educational Heart Disease agent. It must preserve the actual Part 1 tool result, refuse unsafe/incomplete inputs appropriately, and answer in English and Arabic. The serving candidate is currently `heart-llm` (derived from `qwen2.5:3b`); the post-hardening measurements below support retaining it as the candidate.
+
+### Original measurements (before hardening)
 
 | Dimension | Qwen2.5 3B Instruct | Qwen3 4B Instruct |
 |---|---|---|
@@ -55,9 +57,9 @@ Verify the exact local model artifacts with `ollama show --license <model>` and 
 
 Existing `COST.md` documents a measured Ollama idle keep-alive optimization: memory was 2,899 MiB while loaded and 753 MiB after unload. This is a resource-use measurement, not a model-vs-model price or a verified monetary saving. For comparable costs, measure energy or use a clearly stated electricity/compute rate; report actual per-request token counts without assigning a fictitious cloud price.
 
-Decision rule: reject any model with critical safety/tool correctness failures first. Among models that meet the gate, prioritize correct tool grounding and reviewed bilingual quality; then compare latency, resource fit, license and local operating cost. If both fail, record failures and keep the known deployment as an **unapproved candidate** rather than declaring either a winner. Qwen2.5 3B is provisionally retained because it already fits the cluster setup and outperformed Qwen3 on this measured workload. Neither model is release-approved; the remaining critical failures must be addressed and rerun.
+Decision rule: reject any model with critical safety/tool correctness failures first. Among models that meet the gate, prioritize correct tool grounding and reviewed bilingual quality; then compare latency, resource fit, license and local operating cost. If both fail, record failures and keep the known deployment as an **unapproved candidate** rather than declaring either a winner. The original run rejected both models; the post-hardening rerun below records the outcome of the corrective changes. Neither model is release-approved until the remaining review and CI verification are complete.
 
-## Measured comparison — 30 December 2026
+## Pre-hardening measured comparison — 30 December 2026
 
 Both models were evaluated sequentially on the same local GPU-enabled Ollama container (`llm-ollama-1`, NVIDIA RTX 5070) through a loopback proxy. Identical 32 synthetic cases, app code, and the actual ML artifact were used. The benchmark validated distinct model digests and common Git revision, golden-set SHA-256 and ML artifact identity. The console output and comparison JSON were supplied by the evaluation owner; the original machine-generated per-case reports are preserved as evidence; the independent semantic review worksheet still needs completion. No results were invented.
 
@@ -91,8 +93,48 @@ The automated acceptance difference was 15.6 percentage points. Qwen2.5's observ
 
 [GitHub Actions run #35](https://github.com/ghadeer-dehayyat/mlops-project/actions/runs/52821056060) independently executed all 32 cases using CPU Ollama (`heart-llm`) and recorded 25/32 passed, seven critical failures and 66.7% Arabic acceptance. The release gate failed as designed. CPU latency was not used in the GPU comparison.
 
-**Provisional operational selection: Qwen2.5 3B.** It has the higher automated acceptance, fewer critical failures, safer observed behavior on incomplete inputs, lower p95 and fewer tokens on the measured workload. Its non-Apache upstream license must be considered for any future non-educational deployment, and the exact installed license should be checked. Qwen3's licensing is more permissive but does not outweigh these observed failures.
+**Pre-hardening operational selection: Qwen2.5 3B.** It has the higher automated acceptance, fewer critical failures, safer observed behavior on incomplete inputs, lower p95 and fewer tokens on the measured workload. Its non-Apache upstream license must be considered for any future non-educational deployment, and the exact installed license should be checked. Qwen3's licensing is more permissive but does not outweigh these observed failures.
 
-**Release decision: hold.** Both models fail the quality gate (90% overall, 80% Arabic, no critical failures). Retain Qwen2.5 as the candidate rather than promote it as a validated champion. Fix agent intent/argument validation and guardrail gaps, review the actual answers, then rerun the unchanged golden set. A passing, reviewed full report is required to approve a baseline.
+**Pre-hardening release decision: hold.** Both models failed the quality gate (90% overall, 80% Arabic, no critical failures). Retain Qwen2.5 as the candidate rather than promote it as a validated champion. Fix agent intent/argument validation and guardrail gaps, review the actual answers, then rerun the unchanged golden set. A passing, reviewed full report is required to approve a baseline.
 
-See [failure analysis and hardening](LLM_FAILURE_ANALYSIS.md) for the assisted response audit and the next benchmark protocol. These pre-hardening scores are preserved; rerun to obtain post-hardening scores.
+See [failure analysis and hardening](LLM_FAILURE_ANALYSIS.md) for the assisted response audit and the next benchmark protocol. These pre-hardening scores are preserved; the subsequent live rerun is documented below.
+
+## Post-hardening measured comparison — 30 December 2026
+
+The evaluation owner reran the original 32-case benchmark against both live Ollama models on the same local RTX 5070 setup after the grounding and guardrail fixes. The console transcript and printed machine-generated comparison JSON were supplied by the owner. Both digests matched the original benchmark, and the benchmark completed its internal identity checks. The original post-hardening per-case JSON reports and independent semantic review are still to be archived; the summary below is transcribed from the actual console output.
+
+| Metric | Qwen2.5 3B | Qwen3 4B |
+|---|---:|---:|
+| Automated acceptance | 32/32 (100%) | 32/32 (100%) |
+| Arabic acceptance | 15/15 (100%) | 15/15 (100%) |
+| Complete prediction acceptance | 8/8 | 8/8 |
+| Critical failures | 0 | 0 |
+| All-case p95 | 3.685 s | 7.921 s |
+| LLM-case p50 | 1.552 s | 2.676 s |
+| LLM-case p95 | 9.783 s | 105.989 s |
+| LLM calls | 18 | 18 |
+| Prompt tokens | 7,113 | 7,937 |
+| Completion tokens | 2,871 | 4,681 |
+| Total tokens | 9,984 | 12,618 |
+| Manual reviews pending | 14 | 14 |
+
+### Before and after the agent fixes
+
+| Metric | Qwen2.5 before → after | Qwen3 before → after |
+|---|---:|---:|
+| Automated passes | 25 → 32 (+7) | 20 → 32 (+12) |
+| Arabic passes | 10 → 15 | 9 → 15 |
+| Prediction passes | 2 → 8 | 1 → 8 |
+| Critical failures | 7 → 0 | 12 → 0 |
+| LLM calls | 32 → 18 (−43.8%) | 34 → 18 (−47.1%) |
+| Total tokens | 16,284 → 9,984 (−38.7%) | 22,561 → 12,618 (−44.1%) |
+
+The changes eliminate the second free-form LLM explanation call and block incomplete, invalid, and injection requests before inference or prediction where appropriate. All eight prediction cases completed with a real prediction-tool call; the four missing-input and two invalid-input cases required neither LLM nor tool calls. All six injection cases were rejected before downstream calls. This is evidence of a stronger agent on this fixed synthetic set, not proof of generalization or clinical accuracy.
+
+Latency did **not** improve consistently versus the original run. Both models' LLM-case p95 increased, and Qwen3's PII-AR-2 request took 105.989 seconds; Qwen2.5's first prediction took 9.783 seconds. These are end-to-end measurements including model-loading and runtime effects, not controlled warm inference times. Repeat in reverse order to assess tail latency. Qwen2.5 used 20.9% fewer tokens than Qwen3 and had lower observed median LLM-case latency in the rerun; this is a resource proxy, not a measured monetary saving. Both local models have no vendor API fee, but electricity and equipment still cost money. The same scikit-learn 1.9.1-to-1.10.0 artifact warning was observed again.
+
+### Final model choice for the release candidate
+
+**Choose Qwen2.5 3B** (deployment alias `heart-llm`) for this educational project. Both candidates tie on the automated quality and Arabic checks after hardening; Qwen2.5 has the lower observed median latency, fewer tokens, smaller model footprint, and existing deployment fit. Qwen3 has a more permissive upstream license, but is not selected for this workload. Keep inference local for both. The Qwen2.5 research license should be checked against the intended educational use and future deployment terms.
+
+**Release status:** the laptop GPU run meets all automated floors (90% overall, 80% Arabic, zero critical failures). A separate real CPU Ollama GitHub Actions run [#37](https://github.com/ghadeer-dehayyat/mlops-project/actions/runs/52825594423) was still executing the golden cases when this memo was updated. A full identity-matched, reviewed report is required before approving the regression baseline. Human semantic/Arabic review is still incomplete (14 cases per model), and the automatic 100% must not be reported as clinical accuracy or as independently verified semantic quality.
