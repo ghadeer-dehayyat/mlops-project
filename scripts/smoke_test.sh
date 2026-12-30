@@ -55,3 +55,12 @@ assert "prediction" in data and "result" in data, "missing prediction/result"
 assert data["prediction"] in (0, 1), f"prediction must be 0 or 1, got {data['prediction']}"
 print("OK: /predict returned a valid prediction")
 PY
+# 3) /metrics must expose the Prometheus metrics used by Grafana and the SLO
+METRICS="$(curl -fs "${URL}/metrics")"
+for name in heart_http_requests_total heart_http_request_duration_seconds heart_feature_drift_zscore heart_predictions_total; do
+  if ! grep -q "^${name}" <<<"$METRICS"; then
+    echo "ERROR: /metrics is missing ${name}"
+    exit 1
+  fi
+done
+echo "OK: /metrics exposes golden signals, drift and prediction metrics"
