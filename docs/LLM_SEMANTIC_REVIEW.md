@@ -37,3 +37,7 @@ This finding is a reason to keep the human/semantic approval distinct from the a
 ## CI and baseline evidence
 
 [Run #37](https://github.com/ghadeer-dehayyat/mlops-project/actions/runs/52825594423) used `heart-llm:latest`, digest `93ef53e02b3370f60dd58723dec897a10ae2e35878d868360867a951ef14cede`. The actual candidate JSON and gate output came from Actions artifact ID 18270479930. All three archived reports passed a local replay of `evaluation.gate` against the same golden-set SHA-256. The CI gate was in bootstrap mode (quality floors enforced, no approved historical baseline yet). Do not use the GPU report as the CI baseline: its model digest differs. The team should approve any baseline explicitly after reviewing this report and known limitations.
+
+## Latest v1.2 audit
+
+The subsequent v1.2 reports are reviewed separately in [LLM_FINAL_SEMANTIC_REVIEW.md](LLM_FINAL_SEMANTIC_REVIEW.md); this file remains historical evidence.

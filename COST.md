@@ -697,3 +697,7 @@ The evaluation owner ran the same 32 synthetic requests before and after groundi
 | Direct external inference API fees per 1,000 tokens | USD 0 billed | USD 0 billed | Local inference |
 
 Source: [original reports](evaluation/results/pre_hardening/) and [post-hardening reports](evaluation/results/post_hardening/). On this workload the LLM-case p95 increased; reduced tokens did not establish lower latency or electricity cost. The measured resource-use optimization complements the keep-alive memory experiment in Section 19. Electricity rate, energy consumption and depreciation were not measured; no total economic savings are asserted. The later v1.1/v1.2 checks strengthen acceptance and are separate measurement revisions.
+
+### Final v1.2 model comparison (same GPU workload)
+
+Qwen2.5 used 10,161 input+output tokens, Qwen3 used 11,804. Both passed 32/32 end-to-end tests; Qwen2.5 used 13.9% fewer tokens, two retries, and one labelled application reference. These are measured resource proxies, not actual currency savings. Both local models had no direct vendor inference API fee. See [measured comparison](docs/LLM_MODEL_SELECTION.md#final-measured-v12-comparison-and-release-candidate-choice).

@@ -175,3 +175,32 @@ In a real targeted v1.2 run on the evaluation owner's GPU with the pinned scikit
 The application now has a small curated bilingual ML reference (`src/app/educational_reference.py`), used only after a bounded retry fails and only for recognized educational concepts: model/input validation, false positives, and estimate versus diagnosis. It is explicitly labelled as an **application reference**, not model-generated text or clinical advice. Unrecognized questions still return a safe clarification. All reference outputs must also pass output safety checks, and the golden set still requires the actual LLM call(s) and exact sanitized question. The report and benchmark count labelled reference fallbacks separately. A 100% future result is therefore **end-to-end agent acceptance**, not evidence that every raw LLM completion passed.
 
 42 targeted unit tests passed, including the actual observed overconfidence pattern, unrelated questions, and privacy/educational coverage. Live v1.2 full validation of this new code is pending. The golden SHA remains unchanged, allowing a direct comparison of the v1.2 acceptance contract before and after this change.
+
+
+## Final measured v1.2 comparison and release-candidate choice
+
+Live GPU measurements on RTX 5070 (original machine-generated reports [here](../evaluation/results/v1_2_final/)) used common revision `2b83512275678c45728e20b524ca5118728317f6`, golden SHA-256 `3b6c430c4ac354309a6ddc17eb4828acf3d50d78dba33beb6d675faac888faa3`, and Part 1 artifact SHA-256 `bedc1cae7103fd8b82bd6ab9c8073a79931c23f5d40933f1b6d4feb70ea4ef51`. The owner updated the local environment to scikit-learn 1.9.1. Report totals, model digests, per-case token counts, measured latency percentiles, reference-fallback labels and review entries were cross-checked. Both reports independently passed `evaluation.gate` on the unchanged v1.2 contract.
+
+| Metric | Qwen2.5 3B | Qwen3 4B |
+|---|---:|---:|
+| Automated agent acceptance | 32/32 (100%) | 32/32 (100%) |
+| Arabic acceptance | 15/15 | 15/15 |
+| Prediction acceptance | 8/8 | 8/8 |
+| Critical failures | 0 | 0 |
+| All-case p95 | 1.603 s | 4.577 s |
+| LLM-case p50 | 1.506 s | 1.922 s |
+| LLM-case p95 | 1.675 s | 9.974 s |
+| LLM calls | 20 | 18 |
+| Prompt tokens | 7,933 | 8,376 |
+| Completion tokens | 2,228 | 3,428 |
+| Total tokens | 10,161 | 11,804 |
+| Labelled application reference fallbacks | 1 | 0 |
+| Human semantic review pending | 18 | 18 |
+
+**Select Qwen2.5 3B** (`heart-llm`) for the educational deployment: equal end-to-end automatic acceptance, observed 13.9% fewer total tokens, lower observed median and p95, smaller memory footprint, and existing deployment fit. Qwen3 needed neither retries nor a reference fallback in this run; Qwen2.5 retried two cases and used the local labelled reference for PII-AR-2. This is an important raw-output-quality trade-off. One sequential GPU run does not establish latency generalization or monetary savings; CPU tail latency is not directly comparable. See [final assisted semantic audit](LLM_FINAL_SEMANTIC_REVIEW.md) for remaining wording and localization caveats and the human worksheet; 100% is agent acceptance, not clinical accuracy or 100% raw LLM quality.
+
+### Real CI and regression baseline
+
+[Final CPU CI run](https://github.com/ghadeer-dehayyat/mlops-project/actions/runs/52833320560) independently tested the same source revision and golden/ML identities with deployment alias `heart-llm:latest` digest `93ef53e02b3370f60dd58723dec897a10ae2e35878d868360867a951ef14cede`: 32/32, 0 critical failures, 15/15 Arabic, 8/8 prediction, no labelled reference fallback, and GATE PASSED. The actual [CI artifact report/output](../evaluation/results/ci_v1_2_final/) came from Actions artifact ID 18276365131. The preceding [same-golden CPU run](https://github.com/ghadeer-dehayyat/mlops-project/actions/runs/52832104022) also passed 32/32; its original report is [archived](../evaluation/results/ci_v1_2_pre_reference/). A local replay comparing the latest actual CI report against the preceding actual CI report returned `comparison: baseline` and `GATE PASSED`.
+
+The exact latest actual CI report is committed as [approved-baseline.json](../evaluation/results/approved-baseline.json), SHA-256 `26d3611dd5a636e704c167463f1d3ff14b340096fd38509ae896f2da83963997`, as the **automated regression reference** after provenance validation and assisted response review, subject to group review before merge. This is not a completed human semantic review. Future candidates must match the golden and model identities, meet release floors, and preserve every previously passing case. Do not replace the baseline to conceal a regression. The baseline-adoption workflow itself must pass on the committing branch and integration PR.
