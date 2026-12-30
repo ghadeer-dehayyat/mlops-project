@@ -1,0 +1,130 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  namespace: monitoring
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+      evaluation_interval: 15s
+
+    rule_files:
+      - /etc/prometheus/rules.yml
+
+    scrape_configs:
+      # Every heart-api pod (both replicas) is scraped on its own,
+      # so counters are never mixed by the Service load balancer.
+      - job_name: heart-api
+        metrics_path: /metrics
+        kubernetes_sd_configs:
+          - role: endpoints
+            namespaces:
+              names: [default]
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_service_name]
+            regex: heart-api
+            action: keep
+          - source_labels: [__meta_kubernetes_endpoint_port_name]
+            regex: http
+            action: keep
+          - source_labels: [__meta_kubernetes_pod_name]
+            target_label: pod
+
+      - job_name: prometheus
+        static_configs:
+          - targets: ["localhost:9090"]
+
+  rules.yml: |
+    groups:
+      # ---------- SLO: 99% of /agent and /predict requests succeed ----------
+      # Good = any status except 5xx (4xx = the user's bad input / guardrails).
+      # Error budget = 1%. Window = 7 days.
+      - name: heart-slo-recording
+        rules:
+          - record: heart:sli_requests:rate5m
+            expr: sum(rate(heart_http_requests_total{route=~"/agent|/predict"}[5m]))
+          - record: heart:sli_errors:rate5m
+            expr: sum(rate(heart_http_requests_total{route=~"/agent|/predict",status=~"5.."}[5m]))
+          - record: heart:sli_error_ratio:rate5m
+            expr: heart:sli_errors:rate5m / clamp_min(heart:sli_requests:rate5m, 1e-9)
+          - record: heart:sli_error_ratio:rate30m
+            expr: |
+              sum(rate(heart_http_requests_total{route=~"/agent|/predict",status=~"5.."}[30m]))
+              / clamp_min(sum(rate(heart_http_requests_total{route=~"/agent|/predict"}[30m])), 1e-9)
+          - record: heart:sli_error_ratio:rate1h
+            expr: |
+              sum(rate(heart_http_requests_total{route=~"/agent|/predict",status=~"5.."}[1h]))
+              / clamp_min(sum(rate(heart_http_requests_total{route=~"/agent|/predict"}[1h])), 1e-9)
+          - record: heart:slo_availability:7d
+            expr: |
+              1 - (
+                sum(increase(heart_http_requests_total{route=~"/agent|/predict",status=~"5.."}[7d]))
+                / clamp_min(sum(increase(heart_http_requests_total{route=~"/agent|/predict"}[7d])), 1e-9)
+              )
+          - record: heart:slo_error_budget_remaining:7d
+            expr: 1 - ((1 - heart:slo_availability:7d) / 0.01)
+
+      - name: heart-alerts
+        rules:
+          # Multi-window burn-rate alert (Google SRE workbook).
+          # 14.4x burn = the whole 7-day budget would be gone in ~12 hours.
+          - alert: HeartSLOErrorBudgetBurn
+            expr: |
+              heart:sli_error_ratio:rate5m > (14.4 * 0.01)
+              and
+              heart:sli_error_ratio:rate1h > (14.4 * 0.01)
+            for: 2m
+            labels:
+              severity: critical
+              slo: availability-99
+            annotations:
+              summary: "Heart API is burning its error budget fast"
+              description: "{{ $value | humanizePercentage }} of /agent + /predict requests fail (SLO allows 1%). Check the llm.chat and tool spans in Jaeger."
+              runbook: docs/OBSERVABILITY.md#fault-injection-runbook
+
+          - alert: HeartSLOErrorBudgetSlowBurn
+            expr: |
+              heart:sli_error_ratio:rate30m > (6 * 0.01)
+              and
+              heart:sli_error_ratio:rate1h > (6 * 0.01)
+            for: 15m
+            labels:
+              severity: warning
+              slo: availability-99
+            annotations:
+              summary: "Heart API error budget is burning (slow burn)"
+
+          - alert: HeartPredictLatencyHigh
+            expr: |
+              histogram_quantile(0.95,
+                sum by (le) (rate(heart_http_request_duration_seconds_bucket{route="/predict"}[5m]))) > 0.5
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: "p95 latency of /predict is above 500 ms"
+
+          - alert: HeartLLMErrors
+            expr: sum(rate(heart_llm_requests_total{outcome="error"}[5m])) > 0
+            for: 2m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Calls from the agent to Ollama are failing"
+
+          - alert: HeartFeatureDrift
+            expr: max(heart_feature_drift_zscore) > 1 and max(heart_drift_window_size) >= 30
+            for: 10m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Input drift: a feature mean moved more than 1 std from training data"
+
+          - alert: HeartAPIDown
+            expr: up{job="heart-api"} == 0
+            for: 1m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Prometheus cannot scrape a heart-api pod"
