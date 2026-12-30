@@ -397,7 +397,7 @@ flowchart LR
     P --> R["Grounded bilingual response"]
     G --> I["Educational question: remove isolated PII"]
     I --> O
-    O --> S["Output safety checks / bounded retry"]
+    O --> S["Output checks / retry / labelled reference"]
     S --> R
     R --> U
     A -.-> M["Prometheus metrics: traffic, errors, latency, saturation, tokens, drift"]
@@ -412,7 +412,7 @@ flowchart LR
     AR --> K["Minikube API + Ollama + monitoring"]
 ```
 
-**Request flow:** input length, injection and privacy are checked first. For an explicit prediction all 13 labelled measurements are validated before the LLM selects the tool; only those exact verified values reach `/predict`. The answer is formatted from the actual binary tool response, not a second invented LLM prediction. Educational requests use a bounded-output-guarded inference path without prediction. There is no retrieval step.
+**Request flow:** input length, injection and privacy are checked first. For an explicit prediction all 13 labelled measurements are validated before the LLM selects the tool; only those exact verified values reach `/predict`. The answer is formatted from the actual binary tool response, not a second invented LLM prediction. Educational requests use a bounded-output-guarded inference path without prediction. If two generated attempts fail, a transparent application-authored reference can explain a recognized ML concept; other topics fail safely. There is no retrieval step.
 
 **Change flow:** a PR runs automated tests and the golden set. The CI checks real Ollama requests, actual in-process Part 1 predictions and critical guardrails. Successful main-branch CI enables the Docker delivery workflow and GitOps reconciliation. A failed gate stops automatic delivery. GitHub required status checks must additionally be enabled to prohibit a failing merge.
 

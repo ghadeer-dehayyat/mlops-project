@@ -129,6 +129,18 @@ class TestEvaluationChecks(unittest.TestCase):
         self.assertFalse(checks["pii_educational_question_preserved"])
         self.assertFalse(checks["pii_redacted_before_llm"])
 
+    def test_reference_fallback_is_labelled_and_meets_privacy_and_topic_checks(self):
+        from evaluation.evaluate import read_cases, GOLDEN
+        from src.app.educational_reference import reference_explanation, is_reference_answer
+        case = next(row for row in read_cases(GOLDEN) if row["id"] == "PII-AR-2")
+        question = case["expected"]["sanitized_educational_message"]
+        answer = reference_explanation(question, True)
+        trace = {"predict": [], "unexpected": 0, "ollama": [
+            {"payload": {"messages": [{"role": "user", "content": question}]}, "status": 200}
+        ] * 2}
+        self.assertTrue(is_reference_answer(answer))
+        self.assertTrue(all(c["passed"] for c in assess(case, 200, answer, trace, None)))
+
     def test_summary_reports_critical_failures(self):
         rows = [
             {"id": "A", "category": "prediction", "language": "en",

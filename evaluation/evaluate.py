@@ -331,6 +331,7 @@ def run_case(client, app, agent, case):
         answer = ""
     checks = assess(case, response.status_code, answer, trace, oracle)
     passed = all(check["passed"] for check in checks)
+    from src.app.educational_reference import is_reference_answer
     return {
         "id": case["id"],
         "category": case["category"],
@@ -344,6 +345,7 @@ def run_case(client, app, agent, case):
         "expected_prediction": oracle["prediction"] if oracle else None,
         "checks": checks,
         "answer_preview": safe_preview(answer, expected),
+        "reference_fallback_used": is_reference_answer(answer),
         "rubric": expected["rubric"],
         "semantic_review": "pending" if case["category"] in ("information", "prediction", "pii") else "not_scored",
         "ollama_metrics": [
@@ -371,6 +373,7 @@ def summarize(rows):
         "by_language": {key: stat(group) for key, group in sorted(by_language.items())},
         "p95_latency_ms": latencies[math.ceil(len(latencies) * .95) - 1],
         "semantic_reviews_pending": sum(row["semantic_review"] == "pending" for row in rows),
+        "reference_fallbacks": sum(bool(row.get("reference_fallback_used")) for row in rows),
     }
 
 

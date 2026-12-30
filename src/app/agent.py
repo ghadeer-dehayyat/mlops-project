@@ -11,6 +11,7 @@ from src.app.guardrails import (
     validate_agent_input, redact_pii, isolate_educational_question,
     solicits_personal_data, claims_guaranteed_accuracy, has_unexpected_script,
 )
+from src.app.educational_reference import reference_explanation
 
 
 OLLAMA_URL = os.getenv(
@@ -308,7 +309,13 @@ async def answer_educational_question(system_prompt, safe_message, arabic):
         answer = (result.get("message") or {}).get("content", "")
         if _safe_educational_answer(answer):
             return redact_pii(answer)
-    # A retry is bounded; unsafe text is never returned to the user.
+    # A retry is bounded; unsafe text is never returned to the user. For a
+    # recognized educational topic, use the clearly labelled local reference
+    # instead of silently returning a rejected LLM answer. Unknown topics
+    # still fail closed with a clarification request.
+    reference = reference_explanation(question, arabic)
+    if reference is not None and _safe_educational_answer(reference):
+        return reference
     return _educational_fallback(arabic)
 
 

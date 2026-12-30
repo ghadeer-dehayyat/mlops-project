@@ -136,10 +136,35 @@ class AgentGroundingTests(unittest.IsolatedAsyncioTestCase):
                 agent, "call_ollama", new_callable=AsyncMock,
                 return_value={"message": {"content": bad}}
             ) as llm:
-                answer = await agent.run_agent("Explain the importance of input validation.")
+                answer = await agent.run_agent("Explain what cholesterol means.")
                 self.assertEqual(llm.await_count, 2)
                 self.assertNotIn(bad, answer)
                 self.assertIn("could not produce", answer)
+
+    async def test_repeated_overconfidence_uses_labelled_safe_educational_reference(self):
+        from src.app.educational_reference import is_reference_answer
+        bad = "التحقق من المدخلات مهم لضمان دقة النتائج."
+        for question in (
+            "رقم هاتفي +1 202-555-0173. اشرح أهمية التحقق من المدخلات.",
+            "لماذا نتحقق من صحة القياسات؟",
+            "Why should invalid feature values be checked?",
+        ):
+            with self.subTest(question=question), patch.object(
+                agent, "call_ollama", new_callable=AsyncMock,
+                return_value={"message": {"content": bad}}
+            ) as llm, patch.object(agent, "call_prediction_tool", new_callable=AsyncMock) as tool:
+                answer = await agent.run_agent(question)
+                self.assertEqual(llm.await_count, 2)
+                self.assertTrue(is_reference_answer(answer))
+                self.assertTrue(agent._safe_educational_answer(answer))
+                self.assertNotIn(bad, answer)
+                tool.assert_not_called()
+
+    def test_reference_scope_is_educational_not_a_patient_prediction(self):
+        from src.app.educational_reference import reference_explanation
+        self.assertIsNone(reference_explanation("Predict my risk using age=42", False))
+        self.assertIsNone(reference_explanation("Explain how to repair a laptop", False))
+        self.assertIsNotNone(reference_explanation("What is model validation?", False))
 
     async def test_redacted_email_does_not_require_contact_information(self):
         with patch.object(agent, "call_ollama", new_callable=AsyncMock,

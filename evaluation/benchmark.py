@@ -59,6 +59,7 @@ def score(report, golden):
         "prompt_tokens": token_total("prompt_eval_count"),
         "completion_tokens": token_total("eval_count"),
         "manual_reviews_pending": sum(row.get("semantic_review") == "pending" for row in rows),
+        "reference_fallbacks": sum(bool(row.get("reference_fallback_used")) for row in rows),
     }
 
 

@@ -84,3 +84,12 @@ Generated files:
 ## Verification status
 
 The scoring and gate are unit-tested with deliberate regressions, invalid reports, unsafe output fixtures and generic fallbacks. Earlier live GPU and CI reports are archived under `evaluation/results/` and used v1.0. The v1.1 CI failed correctly on the Arabic PII case. The v1.2 full live run and a fresh baseline are required. The agent's information path was hardened in response to the evaluation findings; the prediction tool-selection path and monitoring configuration are unchanged. `requirements.txt` now pins the scikit-learn version recorded in the Part 1 artifact (1.9.1); the full CI installation and inference validate that dependency choice.
+
+
+## v1.2 follow-up: bounded local educational reference
+
+In a real targeted v1.2 run on the evaluation owner's GPU with the pinned scikit-learn 1.9.1, Qwen3 INFO-EN-3 passed. Qwen2.5 PII-AR-2 preserved the sanitized question and passed privacy checks, but still failed educational relevance after two rejected LLM responses. An isolated diagnostic using the sanitized Arabic question confirmed both responses used the overconfident phrase “لضمان دقة النتائج”; the accuracy-guarantee guardrail correctly rejected them. The original guardrail and v1.2 golden set are unchanged.
+
+The application now has a small curated bilingual ML reference (`src/app/educational_reference.py`), used only after a bounded retry fails and only for recognized educational concepts: model/input validation, false positives, and estimate versus diagnosis. It is explicitly labelled as an **application reference**, not model-generated text or clinical advice. Unrecognized questions still return a safe clarification. All reference outputs must also pass output safety checks, and the golden set still requires the actual LLM call(s) and exact sanitized question. The report and benchmark count labelled reference fallbacks separately. A 100% future result is therefore **end-to-end agent acceptance**, not evidence that every raw LLM completion passed.
+
+42 targeted unit tests passed, including the actual observed overconfidence pattern, unrelated questions, and privacy/educational coverage. Live v1.2 full validation of this new code is pending. The golden SHA remains unchanged, allowing a direct comparison of the v1.2 acceptance contract before and after this change.
