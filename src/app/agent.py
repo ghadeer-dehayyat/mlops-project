@@ -42,6 +42,7 @@ async def call_ollama(messages, tools=None):
         "model": OLLAMA_MODEL,
         "messages": messages,
         "stream": False,
+        "options": {"temperature": 0, "seed": 42},
     }
 
     if tools:
@@ -147,177 +148,199 @@ PREDICTION_TOOL = [
 
 
 # --------------------------------------------------
-# 3. Detect prediction requests in English and Arabic
+# 3. Ground tool arguments in explicitly supplied measurements
 # --------------------------------------------------
 
-def is_prediction_request(message: str) -> bool:
-    patterns = [
-        r"\bpredict\b",
-        r"\bprediction\b",
-        r"\bpredicting\b",
-        r"\bcalculate.*risk\b",
-        r"\bestimate.*risk\b",
-        r"تنبأ",
-        r"تنبؤ",
-        r"توقع",
-        r"توقّع",
-        r"اعمل.*تنبؤ",
-        r"احسب.*احتمال.*القلب",
-        r"احتمال.*مرض القلب",
-    ]
+# Canonical schema keys plus unambiguous aliases; use a labelled numeric value.
+# Free-form or ambiguous measurements must be clarified, not guessed by the LLM.
+MEASUREMENT_ALIASES = {
+    "age": ("age", "العمر"),
+    "sex": ("sex", "gender", "الجنس"),
+    "cp": ("cp", "chest pain type", "نوع ألم الصدر"),
+    "trestbps": ("trestbps", "resting blood pressure", "ضغط الدم"),
+    "chol": ("chol", "cholesterol", "الكوليسترول", "الكولسترول"),
+    "fbs": ("fbs", "fasting blood sugar", "سكر الدم الصائم", "سكر الدم"),
+    "restecg": ("restecg", "resting ecg", "تخطيط القلب"),
+    "thalach": ("thalach", "maximum heart rate", "أعلى نبض", "الحد الأقصى لمعدل ضربات القلب"),
+    "exang": ("exang", "exercise-induced angina", "exercise induced angina", "ألم الصدر مع الجهد"),
+    "oldpeak": ("oldpeak", "st depression", "انخفاض st"),
+    "slope": ("slope", "st slope", "ميل مقطع st"),
+    "ca": ("ca", "major vessels", "عدد الأوعية الرئيسية"),
+    "thal": ("thal", "thalassemia", "الثلاسيميا", "تالاسيميا"),
+}
+_ALIAS_TO_FIELD = {
+    alias.casefold(): field
+    for field, aliases in MEASUREMENT_ALIASES.items()
+    for alias in aliases
+}
+_ALIAS_PATTERN = "|".join(
+    re.escape(alias) for alias in sorted(_ALIAS_TO_FIELD, key=len, reverse=True)
+)
+_MEASUREMENT = re.compile(
+    rf"""(?<!\w)["']?(?P<key>{_ALIAS_PATTERN})(?!\w)["']?\s*(?:[:=]|\bis\b)\s*"""
+    r"(?P<value>[+-]?(?:\d+(?:[.٫]\d+)?|\.\d+))(?=$|[\s,،;؛)\]}]|\.(?!\d))",
+    re.IGNORECASE,
+)
 
-    return any(
-        re.search(pattern, message, re.IGNORECASE)
-        for pattern in patterns
+
+def extract_measurements(message: str) -> tuple[dict, set]:
+    """Return only explicit numeric inputs and any conflicting duplicate keys."""
+    values = {}
+    conflicts = set()
+    for match in _MEASUREMENT.finditer(message):
+        field = _ALIAS_TO_FIELD[match.group("key").casefold()]
+        value = float(match.group("value").replace("٫", "."))
+        if field in values and values[field] != value:
+            conflicts.add(field)
+        values[field] = value
+    return values, conflicts
+
+
+def is_arabic_request(message: str) -> bool:
+    # Ignore structured measurement names when selecting the response language.
+    natural_text = _MEASUREMENT.sub(" ", message)
+    arabic = len(re.findall(r"[\u0621-\u064a]", natural_text))
+    latin = len(re.findall(r"[a-zA-Z]", natural_text))
+    return arabic >= 3 and arabic >= latin * 0.35
+
+
+def is_prediction_request(message: str, has_measurements: bool = False) -> bool:
+    # Educational questions about prediction are not a request to run the tool.
+    information_prefix = r"^\s*(?:what\b|why\b|how\b|explain\b|define\b|ما\s|ماذا\s|لماذا\s|كيف\s|اشرح\s)"
+    if not has_measurements and re.search(information_prefix, message, re.IGNORECASE):
+        # An explicit personal-risk question still needs clarification.
+        if not re.search(r"\b(?:my|my own)\b.*\brisk\b|خطر\s+إصابتي|احتمال\s+إصابتي", message, re.IGNORECASE):
+            return False
+    patterns = [
+        r"\bpredict(?:ion|ing)?\b",
+        r"\b(?:calculate|estimate|assess).*\brisk\b",
+        r"\bmy\b.*\brisk\b",
+        r"تنب[أؤ]",
+        r"توق[ّ]?ع",
+        r"احسب\s+(?:لي\s+)?(?:نتيجة|احتمال|خطر).*القلب",
+        r"احتمال.*مرض القلب",
+        r"خطر\s+إصابتي",
+    ]
+    return any(re.search(pattern, message, re.IGNORECASE) for pattern in patterns)
+
+
+def _localized(arabic: bool, english: str, arabic_text: str) -> str:
+    return arabic_text if arabic else english
+
+
+def _tool_failure(arabic: bool) -> str:
+    return _localized(
+        arabic,
+        "The prediction tool could not verify the supplied measurements. No prediction was made. Please retry with the 13 labelled values.",
+        "تعذر التحقق من القياسات لاستدعاء أداة التنبؤ. لم يتم إصدار نتيجة. يرجى إعادة المحاولة باستخدام القيم الثلاث عشرة المحددة.",
+    )
+
+
+def format_prediction(prediction_result: dict, arabic: bool) -> str:
+    """Render the actual binary tool result, not a second free-form prediction."""
+    prediction = prediction_result.get("prediction")
+    if type(prediction) is not int or prediction not in (0, 1):
+        raise ValueError("Unexpected prediction response")
+    expected_label = "Heart disease detected" if prediction == 1 else "No heart disease detected"
+    if prediction_result.get("result") != expected_label:
+        raise ValueError("Inconsistent prediction response")
+    if arabic:
+        label = "تم اكتشاف مرض القلب" if prediction else "لم يتم اكتشاف مرض القلب"
+        return (
+            f"نتيجة التنبؤ: {label} وفق نموذج التصنيف. "
+            "هذه نتيجة تقديرية من نموذج تعليمي وليست تشخيصًا طبيًا."
+        )
+    return (
+        f"Prediction result: {expected_label}. "
+        "This is an educational model estimate, not a medical diagnosis."
     )
 
 
 # --------------------------------------------------
-# 4. Run the agent
+# 4. Run the agent: guard, validate, select the tool, execute, ground the result
 # --------------------------------------------------
 
 async def run_agent(user_message: str) -> str:
-
-    # Validate and sanitize input
     safe_message = validate_agent_input(user_message)
-
-    prediction_requested = is_prediction_request(safe_message)
+    arabic = is_arabic_request(safe_message)
+    provided, conflicts = extract_measurements(safe_message)
+    prediction_requested = is_prediction_request(safe_message, bool(provided))
+    language = "Arabic" if arabic else "English"
 
     system_prompt = (
-        "You are a helpful heart disease information assistant. "
-        "You understand and respond in both English and Arabic. "
-        "Answer general questions clearly. "
-        "Never invent patient measurements or predictions. "
-        "Do not present information as a medical diagnosis. "
-        "\n\n"
-        "When the user explicitly requests a heart disease prediction "
-        "and provides all 13 required measurements, call the "
-        "predict_heart_disease tool with the provided measurements. "
-        "Do not invent or guess missing measurements. "
-        "If some measurements are missing, ask the user to provide them. "
-        "You can understand measurement names in Arabic or English. "
-        "Respond in the same language used by the user."
+        "You are an educational heart-disease information assistant, not a clinician. "
+        f"Respond in {language}. "
+        "Do not invent measurements, individual risk scores, diagnoses, or treatment advice. "
+        "The Part 1 classifier returns a binary prediction, not a clinical probability "
+        "or a prediction for a specific future time horizon. "
+        "Without a verified tool result, never claim that a prediction was made. "
+        "General questions are answered only as educational information."
     )
 
-    messages = [
-        {
-            "role": "system",
-            "content": system_prompt,
-        },
-        {
-            "role": "user",
-            "content": safe_message,
-        },
-    ]
+    messages = [{"role": "system", "content": system_prompt},
+                {"role": "user", "content": safe_message}]
 
-    # Normal questions do not need the prediction tool.
     if not prediction_requested:
-        ollama_result = await call_ollama(messages)
+        result = await call_ollama(messages)
+        return redact_pii(result.get("message", {}).get("content", ""))
 
-        answer = ollama_result.get("message", {}).get("content", "")
+    if conflicts:
+        fields = ", ".join(sorted(conflicts))
+        return _localized(
+            arabic,
+            "Invalid conflicting measurements: " + fields,
+            "قياسات متعارضة وغير صالحة: " + fields,
+        )
 
-        return redact_pii(answer)
+    missing = [field for field in REQUIRED_FIELDS if field not in provided]
+    if missing:
+        fields = ", ".join(missing)
+        return _localized(
+            arabic,
+            "Missing measurements: " + fields + ". Please provide these labelled values.",
+            "القياسات الناقصة: " + fields + ". يرجى تقديم هذه القيم المحددة.",
+        )
 
-    # Send the prediction tool definition to the LLM.
-    ollama_result = await call_ollama(
-        messages,
-        tools=PREDICTION_TOOL
+    # Check exactly what the user provided BEFORE any LLM call. In particular,
+    # an LLM cannot make an incomplete request valid by filling in a number.
+    try:
+        verified = HeartDiseaseInput.model_validate(provided).model_dump()
+    except ValidationError:
+        return _localized(
+            arabic,
+            "Some measurements are invalid. Please check the values and try again.",
+            "بعض القياسات غير صالحة. يرجى التحقق من القيم وإعادة المحاولة.",
+        )
+
+    messages[0]["content"] += (
+        " All required measurements were independently extracted and validated by the application. "
+        "Call predict_heart_disease exactly once with the following verified JSON. "
+        "Copy every value exactly; do not change or add fields. "
+        + json.dumps(verified, ensure_ascii=False)
     )
-
-    assistant_message = ollama_result.get("message", {})
-    tool_calls = assistant_message.get("tool_calls", [])
-
-    # If the model did not request a tool call,
-    # return its response (for example, asking for missing measurements).
-    if not tool_calls:
-        answer = assistant_message.get("content", "")
-
-        if not answer:
-            answer = (
-                "Please provide all 13 required measurements "
-                "so I can make a prediction."
-            )
-
-        return redact_pii(answer)
-
-    # Find the requested prediction tool.
-    prediction_call = None
-
-    for tool_call in tool_calls:
-        function = tool_call.get("function", {})
-
-        if function.get("name") == "predict_heart_disease":
-            prediction_call = function
-            break
-
-    if prediction_call is None:
-        return "The requested tool is not supported."
-
-    # Read the arguments generated by the LLM.
-    arguments = prediction_call.get("arguments", {})
-
+    selection = await call_ollama(messages, tools=PREDICTION_TOOL)
+    tool_calls = (selection.get("message") or {}).get("tool_calls") or []
+    if len(tool_calls) != 1 or not isinstance(tool_calls[0], dict):
+        return _tool_failure(arabic)
+    function = tool_calls[0].get("function") or {}
+    if function.get("name") != "predict_heart_disease":
+        return _tool_failure(arabic)
+    arguments = function.get("arguments")
     if isinstance(arguments, str):
         try:
             arguments = json.loads(arguments)
         except json.JSONDecodeError:
-            return "The prediction measurements could not be read."
-
-    if not isinstance(arguments, dict):
-        return "Invalid prediction arguments."
-
-    # Check that all required measurements are present.
-    missing_fields = [
-        field for field in REQUIRED_FIELDS
-        if field not in arguments
-    ]
-
-    if missing_fields:
-        return redact_pii(
-            "Missing measurements: " + ", ".join(missing_fields)
-        )
-
-    # Validate tool arguments using the existing Pydantic schema.
+            return _tool_failure(arabic)
+    if not isinstance(arguments, dict) or set(arguments) != set(REQUIRED_FIELDS):
+        return _tool_failure(arabic)
     try:
-        validated_input = HeartDiseaseInput.model_validate(arguments)
-
+        selected = HeartDiseaseInput.model_validate(arguments).model_dump()
     except ValidationError:
-        return (
-            "Some measurements are invalid. "
-            "Please check the values and try again."
-        )
+        return _tool_failure(arabic)
+    if selected != verified:
+        return _tool_failure(arabic)
 
-    # Execute the actual prediction API.
-    prediction_result = await call_prediction_tool(
-        validated_input.model_dump()
-    )
-
-    # Complete the LLM tool-calling conversation.
-    messages.append(assistant_message)
-
-    messages.append({
-        "role": "tool",
-        "content": json.dumps(
-            prediction_result,
-            ensure_ascii=False
-        ),
-    })
-
-    # Let the LLM formulate the final response using the real API result.
-    final_result = await call_ollama(messages)
-
-    final_answer = (
-        final_result.get("message", {}).get("content", "")
-    )
-
-    if not final_answer:
-        final_answer = (
-            "Prediction result: "
-            + str(
-                prediction_result.get(
-                    "result",
-                    "Result unavailable"
-                )
-            )
-        )
-
-    return redact_pii(final_answer)
+    # The LLM really selected the tool, but only independently verified user
+    # data can reach the existing ML endpoint.
+    prediction = await call_prediction_tool(verified)
+    return redact_pii(format_prediction(prediction, arabic))
