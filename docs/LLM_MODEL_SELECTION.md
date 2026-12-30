@@ -59,11 +59,11 @@ Decision rule: reject any model with critical safety/tool correctness failures f
 
 ## Measured comparison — 30 December 2026
 
-Both models were evaluated sequentially on the same local GPU-enabled Ollama container (`llm-ollama-1`, NVIDIA RTX 5070) through a loopback proxy. Identical 32 synthetic cases, app code, and the actual ML artifact were used. The benchmark validated distinct model digests and common Git revision, golden-set SHA-256 and ML artifact identity. The console output and comparison JSON were supplied by the evaluation owner; the original machine-generated per-case reports and semantic review worksheet should be committed as evidence. No results were invented.
+Both models were evaluated sequentially on the same local GPU-enabled Ollama container (`llm-ollama-1`, NVIDIA RTX 5070) through a loopback proxy. Identical 32 synthetic cases, app code, and the actual ML artifact were used. The benchmark validated distinct model digests and common Git revision, golden-set SHA-256 and ML artifact identity. The console output and comparison JSON were supplied by the evaluation owner; the original machine-generated per-case reports are preserved as evidence; the independent semantic review worksheet still needs completion. No results were invented.
 
 - Qwen2.5 model digest: `cd232a7a8d590449a99eb8fe29b614ef9bf3624d2d17faa496e1135ba4188be0`.
 - Qwen3 model digest: `0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0`.
-- Benchmark checked full scope, both model digests, and same golden/model-artifact fingerprints. See `evaluation/results/benchmark/model_1.json`, `model_2.json` and `comparison.json` on the evaluation laptop; these reports are not yet committed at the time of this memo update.
+- Benchmark checked full scope, both model digests, and same golden/model-artifact fingerprints. See [model_1.json](../evaluation/results/pre_hardening/model_1.json) and [model_2.json](../evaluation/results/pre_hardening/model_2.json), now preserved in the repository. The common golden-set SHA-256 is `89e82be84e455232f954bdbfc5e01c7901de3871857429969dcae89c2a6b1c66`; the common source revision is `e773c34d32bbf7faca2680c243658a12bfc12bc4`.
 
 | Category | Qwen2.5 accepted | Qwen3 accepted |
 |---|---:|---:|
@@ -94,3 +94,5 @@ The automated acceptance difference was 15.6 percentage points. Qwen2.5's observ
 **Provisional operational selection: Qwen2.5 3B.** It has the higher automated acceptance, fewer critical failures, safer observed behavior on incomplete inputs, lower p95 and fewer tokens on the measured workload. Its non-Apache upstream license must be considered for any future non-educational deployment, and the exact installed license should be checked. Qwen3's licensing is more permissive but does not outweigh these observed failures.
 
 **Release decision: hold.** Both models fail the quality gate (90% overall, 80% Arabic, no critical failures). Retain Qwen2.5 as the candidate rather than promote it as a validated champion. Fix agent intent/argument validation and guardrail gaps, review the actual answers, then rerun the unchanged golden set. A passing, reviewed full report is required to approve a baseline.
+
+See [failure analysis and hardening](LLM_FAILURE_ANALYSIS.md) for the assisted response audit and the next benchmark protocol. These pre-hardening scores are preserved; rerun to obtain post-hardening scores.
