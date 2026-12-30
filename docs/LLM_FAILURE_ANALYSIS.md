@@ -34,7 +34,7 @@ The following was obtained by inspecting the original response previews and tool
 5. Expand Arabic injection matching for variants of the instruction-bypass wording; use zero temperature and a fixed seed for more repeatable inference (not a guarantee of determinism).
 6. Added 10 unit tests for these validation, routing, localization and grounding properties, using mocked selection responses solely as unit fixtures.
 
-The golden set, acceptance thresholds, and evaluator were not changed, so the pre-hardening automatic results remain comparable to the next run. The final response path and generation configuration changed deliberately. **No post-hardening live performance is claimed until measured.**
+The golden set, acceptance thresholds, and evaluator were not changed, so the pre-hardening automatic results remain comparable to the next run. The final response path and generation configuration changed deliberately. **The live post-hardening reports now exist:** both GPU candidates and the independent CPU CI run passed 32/32 automatic checks with zero critical failures. See the [model-selection memo](LLM_MODEL_SELECTION.md) and [assisted semantic review](LLM_SEMANTIC_REVIEW.md) for the measurements and remaining limitations.
 
 ## Rerun
 
@@ -48,4 +48,4 @@ python -m evaluation.benchmark \
   --output-dir evaluation/results/post_hardening
 ```
 
-The original pre-hardening reports remain unchanged. A successful live gate, new response review, and identity-matched approved baseline are still required. Do not promote either candidate merely because the unit tests pass. The previously observed scikit-learn serialization warning should be resolved by reproducing the training-compatible dependency environment before final validation.
+The original pre-hardening reports remain unchanged. The real CI gate passed on run #37; the human response review and identity-matched approved baseline remain pending. Do not promote either candidate merely because the unit tests pass. The previously observed scikit-learn serialization warning should be resolved by reproducing the training-compatible dependency environment before final validation.
